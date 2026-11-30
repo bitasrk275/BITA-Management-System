@@ -135,6 +135,8 @@ export type ReportDocxSpec = {
     signatureUrl?: string;
     sealUrl?: string;
   } | null;
+  /** Printed under the items only when filled in. */
+  witnessedBy: string | null;
   footerNotes: readonly string[];
 };
 
@@ -285,7 +287,7 @@ export function buildReportDocxSpec(
         : [];
 
   const extraFields = (customFields ?? []).filter(
-    (f) => !BUILTIN_LAYOUT_KEYS[method].has(f.key),
+    (f) => !BUILTIN_LAYOUT_KEYS[method].has(f.key) && f.key !== "witnessed_by",
   );
   const extraPairs: ReportDocxDetailPair[] = [];
   for (let i = 0; i < extraFields.length; i += 2) {
@@ -406,6 +408,7 @@ export function buildReportDocxSpec(
             sealUrl: document.approval.sealUrl,
           }
         : null,
+    witnessedBy: r.witnessed_by && String(r.witnessed_by).trim() ? String(r.witnessed_by).trim() : null,
     footerNotes: document.footerNotes ?? [],
   };
 }
@@ -712,6 +715,18 @@ export async function generateReportDocxBytes(
       rows,
     })
   );
+
+  if (spec.witnessedBy) {
+    sectionChildren.push(
+      new Paragraph({
+        spacing: { before: 160, after: 60 },
+        children: [
+          new TextRun({ text: "Witnessed by: ", font: "Times New Roman", size: 22 }),
+          new TextRun({ text: spec.witnessedBy, bold: true, font: "Times New Roman", size: 22 }),
+        ],
+      }),
+    );
+  }
 
   if (spec.signoff) {
     sectionChildren.push(

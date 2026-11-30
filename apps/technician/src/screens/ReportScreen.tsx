@@ -44,6 +44,9 @@ export function ReportScreen({
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [readings, setReadings] = useState<Record<string, string>>({});
+  // Inspected items (one row per component) and any technician rows already on the report.
+  const [items, setItems] = useState<Record<string, string>[]>([{}]);
+  const [techRows, setTechRows] = useState<unknown[] | undefined>(undefined);
   const [observations, setObservations] = useState("");
   const [missingFields, setMissingFields] = useState<string[]>([]);
   const [photoUploading, setPhotoUploading] = useState(false);
@@ -75,10 +78,22 @@ export function ReportScreen({
         ]);
         setTemplate(tpl);
 
+        const loadSaved = (raw: Record<string, unknown>) => {
+          const { items: savedItems, technicians: savedTechs, ...rest } = raw;
+          setReadings(rest as Record<string, string>);
+          if (Array.isArray(savedItems) && savedItems.length > 0) {
+            setItems(
+              (savedItems as Record<string, unknown>[]).map((row) =>
+                Object.fromEntries(Object.entries(row ?? {}).map(([k, v]) => [k, v == null ? "" : String(v)])),
+              ),
+            );
+          }
+          if (Array.isArray(savedTechs)) setTechRows(savedTechs);
+        };
         if (savedDraft) {
-          setReadings((savedDraft as Record<string, string>) || {});
+          loadSaved((savedDraft as Record<string, unknown>) || {});
         } else if (job.inspection?.readings) {
-          setReadings((job.inspection.readings as Record<string, string>) || {});
+          loadSaved((job.inspection.readings as Record<string, unknown>) || {});
         } else {
           // Pre-fill default shared fields, booked equipment, and remembered customer defaults (BITA UT Report Fields spec)
           const firstEq = job.equipment?.[0];
@@ -115,14 +130,39 @@ export function ReportScreen({
     setMissingFields((prev) => prev.filter((k) => k !== key));
   }
 
+  function handleItemChange(index: number, key: string, value: string) {
+    if (isApproved) return;
+    setItems((prev) => prev.map((row, i) => (i === index ? { ...row, [key]: value } : row)));
+    setMissingFields((prev) => prev.filter((k) => k !== "items"));
+  }
+
+  // Everything sent to the office: the single fields, the item rows (blank rows dropped)
+  // and technician rows. "Testing carried out by" is filled by the server when left empty.
+  function payload(): Record<string, unknown> {
+    const filled = items.filter((row) => Object.values(row).some((v) => String(v ?? "").trim() !== ""));
+    return {
+      ...readings,
+      items: filled,
+      ...(techRows ? { technicians: techRows } : {}),
+    };
+  }
+
+  function missingLabels(keys: string[]): string[] {
+    return keys.map((k) => {
+      const group = template?.repeatingGroups?.find((g) => g.key === k);
+      if (group) return group.label;
+      return template?.fields.find((f) => f.key === k)?.label ?? k;
+    });
+  }
+
   async function handleSaveDraft() {
     if (isApproved) return;
     setSubmitting(true);
     try {
-      await saveDraftReport(job.id, readings);
+      await saveDraftReport(job.id, payload());
       const res = await submitReport(job.id, {
         method,
-        readings,
+        readings: payload(),
         observations,
         draft: true,
       });
@@ -147,7 +187,7 @@ export function ReportScreen({
     try {
       const res = await submitReport(job.id, {
         method,
-        readings,
+        readings: payload(),
         observations,
         draft: false,
       });
@@ -156,7 +196,7 @@ export function ReportScreen({
         setMissingFields(res.missingFields);
         Alert.alert(
           "Missing Required Fields",
-          `Please fill in all required readings before submitting:\n• ${res.missingFields.join("\n• ")}`,
+          `Please fill in before submitting:\n• ${missingLabels(res.missingFields).join("\n• ")}`,
         );
         return;
       }
@@ -350,6 +390,99 @@ export function ReportScreen({
           })}
         </Card>
 
+        {/* Inspected items: one row per component tested */}
+        {(() => {
+          const itemGroup = template?.repeatingGroups?.find((g) => g.key === "items");
+          if (!itemGroup) return null;
+          const groupMissing = missingFields.includes("items");
+          return (
+            <Card>
+              <View style={styles.cardHeader}>
+                <Text style={[styles.sectionTitle, groupMissing && styles.missingLabel]}>
+                  {itemGroup.label} *
+                </Text>
+              </View>
+              {groupMissing && (
+                <Text style={styles.missingHint}>Add at least one item with its description, quantity and observations.</Text>
+              )}
+              {items.map((row, index) => (
+                <View key={index} style={styles.itemBlock}>
+                  <View style={styles.labelRow}>
+                    <Text style={styles.itemTitle}>Item {index + 1}</Text>
+                    {!isApproved && items.length > 1 && (
+                      <TouchableOpacity onPress={() => setItems((prev) => prev.filter((_, i) => i !== index))}>
+                        <Text style={styles.removeLink}>Remove</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                  {itemGroup.fields.map((f) => {
+                    const val = row[f.key] || "";
+                    const options =
+                      f.options && f.options.length > 0
+                        ? f.options
+                        : f.listKey && template?.dropdownOptions?.[f.listKey]
+                          ? template.dropdownOptions[f.listKey]
+                          : f.key === "result"
+                            ? ["Accepted", "Rejected", "Accepted with remarks"]
+                            : undefined;
+                    return (
+                      <View key={f.key} style={styles.fieldGroup}>
+                        <Text style={styles.fieldLabel}>
+                          {f.label} {f.required ? "*" : "(optional)"}
+                        </Text>
+                        {options && options.length > 0 && !isApproved ? (
+                          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 6 }}>
+                            {options.map((opt) => {
+                              const active = val === opt;
+                              return (
+                                <TouchableOpacity
+                                  key={opt}
+                                  onPress={() => handleItemChange(index, f.key, opt)}
+                                  style={[styles.chip, active && styles.chipActive]}
+                                >
+                                  <Text style={[styles.chipText, active && styles.chipTextActive]}>{opt}</Text>
+                                </TouchableOpacity>
+                              );
+                            })}
+                          </ScrollView>
+                        ) : null}
+                        <TextInput
+                          style={[
+                            styles.textInput,
+                            f.input === "textarea" && styles.textarea,
+                            isApproved && styles.readOnlyInput,
+                          ]}
+                          value={val}
+                          placeholder={
+                            isApproved
+                              ? "Not specified"
+                              : options && options.length > 0
+                                ? "Tap an option above or type your own"
+                                : `Enter ${f.label.toLowerCase()}`
+                          }
+                          placeholderTextColor={colors.ink3}
+                          multiline={f.input === "textarea"}
+                          numberOfLines={f.input === "textarea" ? 3 : 1}
+                          keyboardType={f.input === "number" ? "numeric" : "default"}
+                          onChangeText={(text) => handleItemChange(index, f.key, text)}
+                          editable={!isApproved}
+                        />
+                      </View>
+                    );
+                  })}
+                </View>
+              ))}
+              {!isApproved && (
+                <Button
+                  title="+ Add another item"
+                  variant="secondary"
+                  onPress={() => setItems((prev) => [...prev, {}])}
+                />
+              )}
+            </Card>
+          );
+        })()}
+
         {/* Observations Card */}
         <Card>
           <Text style={styles.sectionTitle}>General Observations / Remarks</Text>
@@ -485,6 +618,43 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "600",
     color: colors.ink2,
+  },
+  itemBlock: {
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
+    paddingTop: 12,
+    marginBottom: 12,
+  },
+  itemTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: colors.ink,
+  },
+  removeLink: {
+    fontSize: 14,
+    color: colors.ink,
+    textDecorationLine: "underline",
+  },
+  chip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
+    marginRight: 6,
+  },
+  chipActive: {
+    borderColor: colors.ink,
+    backgroundColor: colors.ink,
+  },
+  chipText: {
+    fontSize: 12,
+    color: colors.ink,
+  },
+  chipTextActive: {
+    color: "#ffffff",
+    fontWeight: "600",
   },
   missingLabel: {
     color: colors.bad,

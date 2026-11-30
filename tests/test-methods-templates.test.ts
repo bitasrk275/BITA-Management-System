@@ -139,9 +139,9 @@ describe("G8: Settings: Test methods and report templates", () => {
       expect(templates).toHaveProperty("general_inspection");
     });
 
-    it("UT template contains 17 scalar fields matching the 29-field spec", () => {
+    it("UT template contains 18 scalar fields (29-field spec + witnessed by)", () => {
       const utFields = buildSeedTemplates().UT;
-      expect(utFields).toHaveLength(17);
+      expect(utFields).toHaveLength(18);
 
       const keys = utFields.map((f) => f.key);
       // 4 shared fields
@@ -175,9 +175,9 @@ describe("G8: Settings: Test methods and report templates", () => {
       expect(serial?.fixed).toBe(true);
     });
 
-    it("MPT template contains 15 scalar fields", () => {
+    it("MPT template contains 16 scalar fields", () => {
       const mptFields = buildSeedTemplates().MPT;
-      expect(mptFields).toHaveLength(15);
+      expect(mptFields).toHaveLength(16);
       const keys = mptFields.map((f) => f.key);
       expect(keys).toContain("magnetic_medium");
       expect(keys).toContain("magnetisation_method");
@@ -185,9 +185,9 @@ describe("G8: Settings: Test methods and report templates", () => {
       expect(keys).toContain("black_light");
     });
 
-    it("DPT template contains 14 scalar fields", () => {
+    it("DPT template contains 15 scalar fields", () => {
       const dptFields = buildSeedTemplates().DPT;
-      expect(dptFields).toHaveLength(14);
+      expect(dptFields).toHaveLength(15);
       const keys = dptFields.map((f) => f.key);
       expect(keys).toContain("cleaner");
       expect(keys).toContain("cleaner_batch");
@@ -369,7 +369,7 @@ describe("G8: Settings: Test methods and report templates", () => {
 
       const templates = await getOrSeedReportTemplates(mockSupabase);
       expect(templates).toHaveProperty("UT");
-      expect(templates.UT).toHaveLength(17);
+      expect(templates.UT).toHaveLength(18);
       expect(savedHolder.setting).not.toBeNull();
       expect(savedHolder.setting?.key).toBe("report_templates");
     });

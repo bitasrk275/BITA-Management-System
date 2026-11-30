@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Enums, Json } from "../db/types";
 import { missingFields, reportMethod, type ReportMethodInput } from "../reports/fields";
 import { mapToCanonicalTestMethodEnum, resolveFieldsForMethod } from "../modules/settings/templates";
+import { technicianLookup } from "../modules/reports/prefill";
 
 export const MAX_PHOTO_BYTES = 6 * 1024 * 1024; // 6 MB limit per contract
 
@@ -508,6 +509,9 @@ export async function submitInspectionReport(
     supabase,
     String(params.method ?? canonicalMethod),
   );
+  // "Testing carried out by" left empty on the phone: fill it with the technician who is
+  // submitting, and their certificate for this method (the office can change it later).
+  params = { ...params, readings: await withSubmittingTechnician(supabase, params.readings, personId, canonicalMethod) };
   const missing = missingFields(params.method, params.readings, resolvedFields);
   const isDraft = params.draft !== false;
   const canFinalize = !isDraft && missing.length === 0;
@@ -1219,4 +1223,35 @@ export async function listTechnicianLeave(
   }));
 
   return { ok: true, requests, approvedDays };
+}
+
+export async function withSubmittingTechnician(
+  supabase: SupabaseClient<Database>,
+  readings: unknown,
+  personId: string,
+  method: Enums<"test_method">,
+): Promise<unknown> {
+  if (!readings || typeof readings !== "object" || Array.isArray(readings)) return readings;
+  const r = readings as Record<string, unknown>;
+  const rows = Array.isArray(r.technicians) ? (r.technicians as Record<string, unknown>[]) : [];
+  const hasName = rows.some((row) => row && typeof row.name === "string" && row.name.trim() !== "");
+  if (hasName) return readings;
+  const person = (await Promise.resolve()
+    .then(() =>
+      supabase
+        .from("people")
+        .select("full_name, qualifications(method, level, scheme, certifying_body, certificate_no, issued_on, valid_until)")
+        .eq("id", personId)
+        .maybeSingle(),
+    )
+    .then((res) => res.data)
+    .catch(() => null)) as { full_name: string; qualifications: unknown } | null;
+  if (!person?.full_name) return readings;
+  const { certificates: _all, ...row } = technicianLookup(
+    person.full_name,
+    (person.qualifications ?? []) as Parameters<typeof technicianLookup>[1],
+    method,
+  );
+  void _all;
+  return { ...r, technicians: [row] };
 }

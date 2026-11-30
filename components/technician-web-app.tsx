@@ -376,7 +376,7 @@ export function TechnicianWebApp() {
     e.preventDefault();
     const cleaned = pairCode.trim();
     if (cleaned.length !== 6) {
-      setError("Please enter the 6-digit pairing code from Registers → People → Link Phone.");
+      setError("Please enter the 6-digit code from Records → Employees → (technician) → Link a phone.");
       return;
     }
     setBusy(true);
@@ -698,8 +698,8 @@ export function TechnicianWebApp() {
         <div className="rounded-2xl border border-line bg-white p-6 shadow-sm">
           <h2 className="text-[15px] font-semibold text-ink">Step 1: Pair Technician Phone</h2>
           <p className="mt-1 text-[13px] text-ink-2">
-            In the Office Dashboard, open <strong>Registers → People</strong>, click{" "}
-            <strong>Link Phone</strong> next to a technician, and enter the 6-digit code below.
+            In the office dashboard, open <strong>Records → Employees</strong>, open the technician and click{" "}
+            <strong>Link a phone</strong>. Enter the 6-digit code below within 15 minutes.
           </p>
           <form onSubmit={handlePair} className="mt-4 space-y-3">
             <div>

@@ -30,6 +30,10 @@ describe("report autofill (prefill)", () => {
       certificate_no: "U-2",
       issued_on: "2024-05-01",
       valid_until: "2029-04-30",
+      certificates: [
+        { qualification: "ISO 9712 Level II (UT)", certificate_no: "U-2", issued_on: "2024-05-01", valid_until: "2029-04-30" },
+        expect.objectContaining({ certificate_no: "U-1" }),
+      ],
     });
     expect(equipmentLookup({ make: "Krautkramer", model: "USM 36", serial_no: "SN-1", calibration_due: "2026-12-23" })).toEqual({
       label: "Krautkramer USM 36",

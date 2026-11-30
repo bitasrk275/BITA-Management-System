@@ -159,6 +159,7 @@ export function ReportEditor({
   }
   // Typing or choosing a technician's name fills their qualification and certificate.
   function handleTechnicianName(idx: number, name: string) {
+    setTechNames((prev) => ({ ...prev, [idx]: name }));
     const t = lookups?.technicians.find((x) => x.name.toLowerCase() === name.trim().toLowerCase());
     if (!t) return;
     setValue(`technicians.${idx}.qualification`, t.qualification);
@@ -169,6 +170,19 @@ export function ReportEditor({
   const scalarDefinitions = (fields ?? fieldsForMethod(method)) as readonly ExtendedFieldDefinition[];
   const techGroup = REPEATING_GROUPS[0];
   const itemGroup = REPEATING_GROUPS[1];
+
+  // Name typed in each technician row, so its certificates for this method can be offered.
+  const [techNames, setTechNames] = useState<Record<number, string>>({});
+  function pickCertificate(idx: number, certNo: string) {
+    const name = techNames[idx] ?? String(techRows[idx]?.name ?? "");
+    const t = lookups?.technicians.find((x) => x.name.toLowerCase() === name.trim().toLowerCase());
+    const c = t?.certificates?.find((x) => x.certificate_no === certNo);
+    if (!c) return;
+    setValue(`technicians.${idx}.qualification`, c.qualification);
+    setValue(`technicians.${idx}.certificate_no`, c.certificate_no);
+    setValue(`technicians.${idx}.issued_on`, c.issued_on);
+    setValue(`technicians.${idx}.valid_until`, c.valid_until);
+  }
 
   const [techRows, setTechRows] = useState<TechnicianReadings[]>(() => {
     const existing = readings.technicians;
@@ -207,6 +221,11 @@ export function ReportEditor({
 
       {open && (
         <form ref={formRef} action={action} className="space-y-6 border-t border-line pt-4">
+          <datalist id="report-result-options">
+            {["Accepted", "Rejected", "Accepted with remarks"].map((o) => (
+              <option key={o} value={o} />
+            ))}
+          </datalist>
           {lookups && lookups.technicians.length > 0 && (
             <datalist id="report-technician-names">
               {lookups.technicians.map((t) => (
@@ -302,6 +321,33 @@ export function ReportEditor({
                     );
                   })}
                 </div>
+                {(() => {
+                  const name = techNames[idx] ?? String(row.name ?? "");
+                  const t = lookups?.technicians.find((x) => x.name.toLowerCase() === name.trim().toLowerCase());
+                  const certs = t?.certificates ?? [];
+                  if (isApproved || certs.length === 0) return null;
+                  return (
+                    <Field
+                      label={`Certificate to print (${method})`}
+                      hint={certs.length > 1 ? `${certs.length} certificates for ${method}. Pick the one for this report.` : undefined}
+                    >
+                      <Select
+                        defaultValue={String(row.certificate_no ?? "")}
+                        onChange={(e) => pickCertificate(idx, e.target.value)}
+                        className="sm:max-w-xl"
+                      >
+                        <option value="">Choose a certificate…</option>
+                        {certs.map((c) => (
+                          <option key={c.certificate_no || c.qualification} value={c.certificate_no}>
+                            {[c.qualification, c.certificate_no, c.valid_until ? `valid to ${c.valid_until}` : null]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                  );
+                })()}
               </div>
             ))}
           </div>
@@ -419,21 +465,17 @@ export function ReportEditor({
                         disabled={isApproved}
                       />
                     </Field>
-                    <Field label="Result">
-                      <Select
+                    <Field label="Result" hint="Pick one or type your own">
+                      <Input
                         name={`items.${idx}.result`}
+                        list="report-result-options"
                         defaultValue={
                           row.result === null || row.result === undefined
                             ? "Accepted"
                             : String(row.result)
                         }
                         disabled={isApproved}
-                      >
-                        <option value="">—</option>
-                        <option value="Accepted">Accepted</option>
-                        <option value="Rejected">Rejected</option>
-                        <option value="Accepted with remarks">Accepted with remarks</option>
-                      </Select>
+                      />
                     </Field>
                   </div>
                 </div>

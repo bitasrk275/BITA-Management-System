@@ -156,6 +156,7 @@ export function buildSeedTemplates(): ReportTemplatesMap {
     { key: "project", label: "Project", kind: "typed", input: "text", required: false },
     { key: "inspection_site", label: "Inspection site", kind: "typed", input: "text", required: true },
     { key: "inspection_date", label: "Inspection date", kind: "dropdown", input: "date", required: true },
+    { key: "witnessed_by", label: "Witnessed by", kind: "typed", input: "text", required: false },
   ];
 
   const ut: TemplateFieldConfig[] = [
@@ -359,6 +360,29 @@ export function normalizeReportTemplates(val: unknown): ReportTemplatesMap {
   return result;
 }
 
+const WITNESSED_BY_FIELD: TemplateFieldConfig = {
+  key: "witnessed_by",
+  label: "Witnessed by",
+  kind: "typed",
+  input: "text",
+  required: false,
+};
+
+/** Templates saved before "Witnessed by" existed get it after the inspection date. */
+export function withWitnessedBy(templates: ReportTemplatesMap): ReportTemplatesMap {
+  const out: ReportTemplatesMap = {};
+  for (const [method, fields] of Object.entries(templates)) {
+    if (!Array.isArray(fields) || fields.some((f) => f.key === "witnessed_by")) {
+      out[method] = fields;
+      continue;
+    }
+    const at = fields.findIndex((f) => f.key === "inspection_date");
+    const pos = at >= 0 ? at + 1 : fields.length;
+    out[method] = [...fields.slice(0, pos), WITNESSED_BY_FIELD, ...fields.slice(pos)];
+  }
+  return out;
+}
+
 export async function getOrSeedReportTemplates(
   supabase: SupabaseClient<Database>,
 ): Promise<ReportTemplatesMap> {
@@ -367,7 +391,7 @@ export async function getOrSeedReportTemplates(
     const normalized = normalizeReportTemplates(data.value);
     // If the database had empty object or missing UT, re-seed
     if (Object.keys(normalized).length >= 3 && normalized.UT?.length > 0) {
-      return normalized;
+      return withWitnessedBy(normalized);
     }
   }
 
