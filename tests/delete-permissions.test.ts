@@ -15,7 +15,7 @@ function createMockSupabase(overrides?: {
   roles?: string[];
   settingsPermissions?: Record<string, string[]>;
   linkedJobs?: Array<{ id: string; job_no: string }>;
-  directInvoices?: Array<{ id: string; invoice_no: string | null; number: string | null; status: string; issued_at: string | null }>;
+  directInvoices?: Array<{ id: string; invoice_no: string | null; number: string | null; status: string; issued_at: string | null; taxable_value?: number; credit_notes?: Array<{ taxable_value: number; status: string }> }>;
   jobReports?: Array<{ id: string }>;
   invoiceReports?: Array<{ invoice: { id: string; invoice_no: string | null; number: string | null; status: string; issued_at: string | null } | null }>;
 }) {
@@ -219,8 +219,8 @@ describe("G6: Delete Everywhere + Permissions Enforcement", () => {
 
       const res = await deleteJobRecord(supabase, "job-1", ["management"]);
       expect(res.ok).toBe(false);
-      expect((res as { error: string }).error).toContain("Cannot delete job: an issued invoice");
-      expect((res as { error: string }).error).toContain("Cancel by credit note first");
+      expect((res as { error: string }).error).toContain("Cannot delete job: invoice BITA/26-27/INV-000");
+      expect((res as { error: string }).error).toContain("credit note for the full amount");
       expect(supabase.rpc).not.toHaveBeenCalled();
     });
 
@@ -243,9 +243,45 @@ describe("G6: Delete Everywhere + Permissions Enforcement", () => {
 
       const res = await deleteJobRecord(supabase, "job-1", ["management"]);
       expect(res.ok).toBe(false);
-      expect((res as { error: string }).error).toContain("Cannot delete job: an issued invoice");
-      expect((res as { error: string }).error).toContain("Cancel by credit note first");
+      expect((res as { error: string }).error).toContain("Cannot delete job: invoice BITA/26-27/INV-000");
+      expect((res as { error: string }).error).toContain("credit note for the full amount");
       expect(supabase.rpc).not.toHaveBeenCalled();
+    });
+
+    it("allows delete once credit notes cover the full invoice, but not a part credit", async () => {
+      const invoice = {
+        id: "inv-cn",
+        invoice_no: "BITA/26-27/INV-0009",
+        number: "5399",
+        status: "paid",
+        issued_at: "2026-11-10T10:00:00Z",
+        taxable_value: 10000,
+      };
+      const part = createMockSupabase({
+        directInvoices: [{ ...invoice, credit_notes: [{ taxable_value: 4000, status: "issued" }] }],
+        jobReports: [],
+      });
+      expect((await deleteJobRecord(part, "job-1", ["management"])).ok).toBe(false);
+
+      const cancelledCn = createMockSupabase({
+        directInvoices: [{ ...invoice, credit_notes: [{ taxable_value: 10000, status: "cancelled" }] }],
+        jobReports: [],
+      });
+      expect((await deleteJobRecord(cancelledCn, "job-1", ["management"])).ok).toBe(false);
+
+      const full = createMockSupabase({
+        directInvoices: [
+          {
+            ...invoice,
+            credit_notes: [
+              { taxable_value: 6000, status: "issued" },
+              { taxable_value: 4000, status: "issued" },
+            ],
+          },
+        ],
+        jobReports: [],
+      });
+      expect(await deleteJobRecord(full, "job-1", ["management"])).toEqual({ ok: true });
     });
 
     it("succeeds when job has no invoices or all invoices are cancelled / draft", async () => {

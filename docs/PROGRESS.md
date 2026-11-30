@@ -82,6 +82,16 @@ Next: <the next concrete step>
 Blockers / questions: <or "none">
 ```
 
+### 2026-11-30 – Naveen – Claude Code (Orion)
+Task: Fix three issues Anand (BITA) reported after using the app
+Done:
+- Site photos: they were saved, but the job page showed only file names, low down, twice. Now "Photos and files from site" is the first card on the job page with real picture thumbnails (tap to open full size, Download). Today shows a sign "New from site on <job>: N photos" for uploads in the last 2 days, linking straight to them.
+- Invoice items: the "+ Add new item" button opened a blank price-list form, so the dropdown was missed. Now there is one "+ Add item" button; every item starts with a dropdown of the price list, with "Type my own item (not in price list)" as the manual choice and "+ Add new item to price list…" opening inline under that item.
+- Delete job with an invoice: the message said "cancel by credit note", but the credit note form was hidden once an invoice was paid, and even a full credit note did not unblock the delete. Now the job page and jobs list name the invoice with a link to it; the credit note card shows on any issued tax invoice with something left to credit, pre-filled with the full amount; a credit note can't exceed what is left; an invoice fully covered by credit notes (or cancelled) no longer blocks deleting the job. Shared rule in `lib/modules/jobs/delete-guard.ts`.
+Files changed: `app/(office)/jobs/[id]/site-files.tsx`, `jobs/[id]/page.tsx`, `jobs/[id]/site-notes.tsx`, `jobs/page.tsx`, `dashboard/page.tsx`, `invoices/[id]/page.tsx`, `invoices/[id]/invoice-draft-editor.tsx`, `lib/modules/jobs/delete-guard.ts`, `lib/modules/jobs/service.ts`, `lib/modules/invoices/service.ts`, `tests/delete-permissions.test.ts`
+Next: BITA to retest the three items; no new APK needed (phone app unchanged).
+Blockers / questions: none
+
 ### 2026-11-27 – Naveen – Claude Code (Orion)
 Task: Office dashboard redesign: BITA found the UI hard to use ("can't find things", "too much on each page", "steps are confusing"); must work on any screen size
 Done:

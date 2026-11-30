@@ -53,6 +53,7 @@ export default async function ManagementHome() {
     recentEdits,
     invoicePendingReports,
     pendingLeaveRequests,
+    siteUploads,
   ] = await Promise.all([
     supabase
       .from("jobs")
@@ -96,7 +97,29 @@ export default async function ManagementHome() {
       .limit(5),
     listInvoicePendingReports(supabase).catch(() => []),
     listLeaveRequests(supabase, { status: "pending", limit: 10 }).catch(() => []),
+    // Photos and files sent from the phone app in the last 2 days.
+    supabase
+      .from("attachments")
+      .select("id, kind, job_id, uploaded_at, people(full_name), jobs(job_no, customers(name))")
+      .gte("uploaded_at", new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString())
+      .order("uploaded_at", { ascending: false }),
   ]);
+
+  // One sign per job that has new uploads from site.
+  const uploadsByJob = new Map<string, { jobNo: string; customer: string | null; by: Set<string>; photos: number; files: number }>();
+  for (const a of siteUploads.data ?? []) {
+    const row = uploadsByJob.get(a.job_id) ?? {
+      jobNo: a.jobs?.job_no ?? "job",
+      customer: a.jobs?.customers?.name ?? null,
+      by: new Set<string>(),
+      photos: 0,
+      files: 0,
+    };
+    if (a.people?.full_name) row.by.add(a.people.full_name);
+    if (a.kind === "site_photo" || a.kind === "defect_photo") row.photos += 1;
+    else row.files += 1;
+    uploadsByJob.set(a.job_id, row);
+  }
 
   const openJobs = jobs.data ?? [];
   const unassigned = openJobs.filter(
@@ -226,6 +249,20 @@ export default async function ManagementHome() {
         detail: [edit.jobs?.customers?.name, changesSummary].filter(Boolean).join(" · "),
         href: `/jobs/${edit.job_id}`,
         label: "View diff",
+      };
+    }),
+    ...[...uploadsByJob.entries()].map(([jobId, u]) => {
+      const parts = [
+        u.photos ? `${u.photos} ${u.photos === 1 ? "photo" : "photos"}` : null,
+        u.files ? `${u.files} ${u.files === 1 ? "file" : "files"}` : null,
+      ].filter(Boolean);
+      return {
+        key: "upload" + jobId,
+        tone: "info" as const,
+        title: `New from site on ${u.jobNo}: ${parts.join(" and ")}`,
+        detail: [u.by.size ? `by ${[...u.by].join(", ")}` : null, u.customer].filter(Boolean).join(" · "),
+        href: `/jobs/${jobId}#site-files`,
+        label: u.photos ? "See photos" : "See files",
       };
     }),
     ...pendingLeaveRequests.map((lr) => ({

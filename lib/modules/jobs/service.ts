@@ -3,6 +3,12 @@ import type { Database, Enums, Tables } from "../../db/types";
 import { restoreRecord, softDeleteRecord } from "../recycle-bin/service";
 import { checkCanDelete } from "../settings/service";
 import type { JobInput } from "./schema";
+import {
+  DELETE_BLOCKED_HELP,
+  invoiceLabel,
+  isInvoiceBlockingDelete,
+  type InvoiceForDeleteCheck,
+} from "./delete-guard";
 
 export type JobRow = Tables<"jobs">;
 
@@ -143,10 +149,11 @@ export async function deleteJobRecord(
   const perm = await checkCanDelete(supabase, callerRoles);
   if (!perm.ok) return perm;
 
-  // Rule: a job with an issued invoice can't be deleted (cancel by credit note first)
+  // Rule: a job with an active issued invoice can't be deleted. Cancelling the
+  // invoice, or a credit note for its full amount, clears it (delete-guard.ts).
   const { data: directInvoices, error: invErr } = await supabase
     .from("invoices")
-    .select("id, invoice_no, number, status, issued_at")
+    .select("id, invoice_no, number, status, issued_at, taxable_value, credit_notes(taxable_value, status)")
     .eq("job_id", id)
     .neq("status", "cancelled");
 
@@ -154,20 +161,13 @@ export async function deleteJobRecord(
     return { ok: false, error: "Failed to check linked invoices: " + invErr.message };
   }
 
-  const issuedDirect = (directInvoices ?? []).filter(
-    (inv) =>
-      inv.issued_at !== null ||
-      ["issued", "partly_paid", "partially_paid", "paid"].includes(inv.status),
+  const blockingDirect = ((directInvoices ?? []) as unknown as InvoiceForDeleteCheck[]).filter(
+    isInvoiceBlockingDelete,
   );
-
-  if (issuedDirect.length > 0) {
-    const invNo =
-      issuedDirect[0].invoice_no ||
-      issuedDirect[0].number ||
-      "issued invoice";
+  if (blockingDirect.length > 0) {
     return {
       ok: false,
-      error: `Cannot delete job: an issued invoice (${invNo}) exists for this job. Cancel by credit note first.`,
+      error: `Cannot delete job: invoice ${invoiceLabel(blockingDirect[0])} is still active. ${DELETE_BLOCKED_HELP}`,
     };
   }
 
@@ -180,38 +180,20 @@ export async function deleteJobRecord(
   if (reportIds.length > 0) {
     const { data: invReports } = await supabase
       .from("invoice_reports")
-      .select("invoice:invoices(id, invoice_no, number, status, issued_at)")
+      .select(
+        "invoice:invoices(id, invoice_no, number, status, issued_at, taxable_value, credit_notes(taxable_value, status))",
+      )
       .in("report_id", reportIds);
 
-    const linkedIssued = (invReports ?? [])
-      .map(
-        (ir) =>
-          ir.invoice as unknown as {
-            id: string;
-            invoice_no: string | null;
-            number: string | null;
-            status: string;
-            issued_at: string | null;
-          } | null,
-      )
-      .filter((inv): inv is NonNullable<typeof inv> => Boolean(inv))
-      .filter(
-        (inv) =>
-          inv.status !== "cancelled" &&
-          (inv.issued_at !== null ||
-            ["issued", "partly_paid", "partially_paid", "paid"].includes(
-              inv.status,
-            )),
-      );
+    const blockingLinked = (invReports ?? [])
+      .map((ir) => ir.invoice as unknown as InvoiceForDeleteCheck | null)
+      .filter((inv): inv is InvoiceForDeleteCheck => Boolean(inv))
+      .filter(isInvoiceBlockingDelete);
 
-    if (linkedIssued.length > 0) {
-      const invNo =
-        linkedIssued[0].invoice_no ||
-        linkedIssued[0].number ||
-        "issued invoice";
+    if (blockingLinked.length > 0) {
       return {
         ok: false,
-        error: `Cannot delete job: an issued invoice (${invNo}) is linked to reports of this job. Cancel by credit note first.`,
+        error: `Cannot delete job: invoice ${invoiceLabel(blockingLinked[0])} (linked to this job's reports) is still active. ${DELETE_BLOCKED_HELP}`,
       };
     }
   }

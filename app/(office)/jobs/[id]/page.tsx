@@ -13,6 +13,12 @@ import { formatINR, JOB_STATUS_LABEL, METHOD_LABEL } from "../labels";
 import { jobFormOptions } from "../options";
 import { JobMoneyActions } from "./money-actions";
 import { SiteFiles } from "./site-files";
+import {
+  DELETE_BLOCKED_HELP,
+  invoiceLabel,
+  isInvoiceBlockingDelete,
+  type InvoiceForDeleteCheck,
+} from "@/lib/modules/jobs/delete-guard";
 import { SiteNotes } from "./site-notes";
 
 // R18: one page shows everything for a Job ID.
@@ -30,7 +36,7 @@ export default async function JobPage({
   const { data: job } = await supabase.from("jobs").select("*").eq("id", id).maybeSingle();
   if (!job) notFound();
 
-  const [customer, contacts, enquiry, quotation, assignments, inspections, reports, attachments, invoices, options, canDelete] = await Promise.all([
+  const [customer, contacts, enquiry, quotation, assignments, inspections, reports, invoices, options, canDelete] = await Promise.all([
     supabase.from("customers").select("*").eq("id", job.customer_id).maybeSingle(),
     supabase.from("customer_contacts").select("name, mobile, email, receives_reports, receives_invoices").eq("customer_id", job.customer_id),
     job.enquiry_id ? supabase.from("enquiries").select("id, subject, source, received_at").eq("id", job.enquiry_id).maybeSingle() : null,
@@ -40,8 +46,11 @@ export default async function JobPage({
     supabase.from("assignments").select("id, work_date, acknowledged_at, completed_at, people(full_name)").eq("job_id", id).order("work_date"),
     supabase.from("inspections").select("id, method, submitted_at, missing_fields").eq("job_id", id),
     supabase.from("reports").select("id, report_no, method, status, approved_at, sent_at").eq("job_id", id).order("report_no"),
-    supabase.from("attachments").select("id, kind, caption, storage_path").eq("job_id", id).order("uploaded_at"),
-    supabase.from("invoices").select("id, kind, number, invoice_date, due_date, total, balance, status").eq("job_id", id).order("invoice_date"),
+    supabase
+      .from("invoices")
+      .select("id, kind, number, invoice_no, invoice_date, due_date, total, balance, status, issued_at, taxable_value, credit_notes(taxable_value, status)")
+      .eq("job_id", id)
+      .order("invoice_date"),
     jobFormOptions(supabase),
     hasPermissionForRoles(supabase, person?.roles, "delete"),
   ]);
@@ -59,6 +68,9 @@ export default async function JobPage({
   const outstanding = (invoices.data ?? [])
     .filter((i) => i.status === "issued" || i.status === "partly_paid")
     .reduce((sum, i) => sum + (i.balance ?? 0), 0);
+  const blockingInvoices = ((invoices.data ?? []) as unknown as InvoiceForDeleteCheck[]).filter(
+    isInvoiceBlockingDelete,
+  );
   const isManagement = !!person?.roles.includes("management");
   const canWriteJob = !!person?.roles.some((r) => r === "management" || r === "office");
   const readyToClose = isJobReadyToClose({
@@ -211,6 +223,8 @@ export default async function JobPage({
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div id="job-work" className="min-w-0 scroll-mt-24 space-y-6">
+          <SiteFiles jobId={job.id} />
+          <SiteNotes jobId={job.id} />
           <Card>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-sign text-[20px] font-bold">Technicians and inspections</h2>
@@ -256,22 +270,8 @@ export default async function JobPage({
               ))}
               {reports.data?.length === 0 && <li className="text-ink-3">No reports yet.</li>}
             </ul>
-            {attachments.data && attachments.data.length > 0 && (
-              <>
-                <h3 className="mt-4 font-semibold">Drawings and documents</h3>
-                <ul className="space-y-1.5 text-[15px]">
-                  {attachments.data.map((a) => (
-                    <li key={a.id}>
-                      {a.caption ?? a.storage_path.split("/").pop()} <span className="text-[14px] text-ink-3">({a.kind})</span>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
           </Card>
 
-          <SiteFiles jobId={job.id} />
-          <SiteNotes jobId={job.id} />
           <JobMoneyActions job={job} customer={customer.data} reports={reports.data ?? []} invoices={invoices.data ?? []} />
 
         </div>
@@ -380,12 +380,21 @@ export default async function JobPage({
                 <summary className="cursor-pointer text-[15px] font-medium text-bad">
                   Delete job
                 </summary>
-                {(invoices.data ?? []).some(
-                  (i) => i.status !== "cancelled" && ["issued", "partially_paid", "partly_paid", "paid"].includes(i.status)
-                ) ? (
-                  <p className="mt-2 text-[13px] text-bad">
-                    Cannot delete this job: an issued invoice exists. Cancel the invoice with a credit note first before deleting.
-                  </p>
+                {blockingInvoices.length > 0 ? (
+                  <div className="mt-2 space-y-2 text-[14px] text-ink-2">
+                    <p>
+                      This job has an issued invoice, so it can&apos;t be deleted yet. {DELETE_BLOCKED_HELP}
+                    </p>
+                    <ul className="space-y-1.5">
+                      {blockingInvoices.map((inv) => (
+                        <li key={inv.id}>
+                          <Link href={`/invoices/${inv.id}#credit-note`} className="font-medium text-ink underline">
+                            Open invoice {invoiceLabel(inv)}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 ) : (
                   <>
                     <p className="mt-2 text-[13px] text-ink-3">

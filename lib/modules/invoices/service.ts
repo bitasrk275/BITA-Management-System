@@ -673,7 +673,7 @@ export async function createCreditNoteForInvoice(
   const { data: invoice, error: invErr } = await supabase
     .from("invoices")
     .select(
-      "id, kind, status, balance, place_of_supply, jobs(customers(gstin, billing_address))",
+      "id, kind, status, balance, place_of_supply, taxable_value, jobs(customers(gstin, billing_address))",
     )
     .eq("id", input.invoice_id)
     .maybeSingle();
@@ -686,6 +686,24 @@ export async function createCreditNoteForInvoice(
   }
   if (invoice.status === "draft" || invoice.status === "cancelled") {
     throw new Error("Credit notes can only be created against an issued tax invoice.");
+  }
+
+  // Credit notes together can never be more than the invoice's taxable value.
+  const { data: earlierNotes } = await supabase
+    .from("credit_notes")
+    .select("taxable_value, status")
+    .eq("invoice_id", invoice.id);
+  const alreadyCredited = (earlierNotes ?? [])
+    .filter((cn) => cn.status === "issued")
+    .reduce((sum, cn) => sum + (Number(cn.taxable_value) || 0), 0);
+  const invoiceTaxable = Number(invoice.taxable_value) || 0;
+  const creditable = Math.round((invoiceTaxable - alreadyCredited) * 100) / 100;
+  if (invoiceTaxable > 0 && input.taxable_value > creditable + 0.005) {
+    throw new Error(
+      creditable > 0
+        ? `Credit note is more than what is left on this invoice. At most ${creditable.toFixed(2)} (before GST) can still be credited.`
+        : "This invoice is already fully credited.",
+    );
   }
 
   const customer = (

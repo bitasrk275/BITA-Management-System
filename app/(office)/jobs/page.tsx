@@ -15,6 +15,11 @@ import { Constants, type Enums } from "@/lib/db/types";
 import { currentFinancialYear } from "@/lib/modules/finance/schema";
 import { hasPermissionForRoles } from "@/lib/modules/settings/service";
 import { deleteJob } from "./actions";
+import {
+  invoiceLabel,
+  isInvoiceBlockingDelete,
+  type InvoiceForDeleteCheck,
+} from "@/lib/modules/jobs/delete-guard";
 import { isJobReadyToClose } from "./closure";
 import { JOB_STATUS_LABEL, METHOD_LABEL } from "./labels";
 
@@ -54,7 +59,7 @@ export default async function JobsPage({
   let query = supabase
     .from("jobs")
     .select(
-      "id, job_no, customer_id, status, scope, site, test_methods, po_number, created_at, customers(id, name), reports(status, sent_at), invoices(kind, balance, status, issued_at)",
+      "id, job_no, customer_id, status, scope, site, test_methods, po_number, created_at, customers(id, name), reports(status, sent_at), invoices(id, invoice_no, number, kind, balance, status, issued_at, taxable_value, credit_notes(taxable_value, status))",
     )
     .order("created_at", { ascending: false })
     .limit(100);
@@ -116,13 +121,8 @@ export default async function JobsPage({
             reports: j.reports,
             invoices: j.invoices,
           });
-          const hasIssuedInvoice = (j.invoices ?? []).some(
-            (i) =>
-              i.status !== "cancelled" &&
-              (i.issued_at !== null ||
-                ["issued", "partially_paid", "partly_paid", "paid"].includes(
-                  i.status,
-                )),
+          const blockingInvoice = ((j.invoices ?? []) as unknown as InvoiceForDeleteCheck[]).find(
+            isInvoiceBlockingDelete,
           );
           return (
             <li
@@ -160,9 +160,13 @@ export default async function JobsPage({
                     action={deleteJob.bind(null, j.id)}
                     className="mt-1.5 flex items-center gap-2 rounded border border-line bg-surface-2 p-2"
                   >
-                    {hasIssuedInvoice ? (
-                      <span className="text-[13px] text-bad">
-                        Issued invoice exists (cancel by credit note first)
+                    {blockingInvoice ? (
+                      <span className="text-[13px] text-ink-2">
+                        Invoice {invoiceLabel(blockingInvoice)} is issued.{" "}
+                        <Link href={`/invoices/${blockingInvoice.id}#credit-note`} className="font-medium text-ink underline">
+                          Open it to cancel or credit it
+                        </Link>
+                        , then delete.
                       </span>
                     ) : (
                       <>
