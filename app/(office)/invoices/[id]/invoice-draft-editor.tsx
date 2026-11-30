@@ -324,96 +324,12 @@ export function InvoiceDraftEditor({
       </div>
 
       <div className="space-y-3 border-t border-line pt-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <SectionTitle>Invoice lines (from Price list)</SectionTitle>
-            <p className="text-[13px] text-ink-3">
-              Select services and charges from the price list dropdown or click <strong>+ Add new item</strong>. Rates can be adjusted per invoice without changing past invoices.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <SecondaryButton
-              type="button"
-              onClick={() => {
-                setTargetLineForNewItem(null);
-                setShowAddPriceItem((prev) => !prev);
-                setNewItemError(null);
-              }}
-            >
-              + Add new item
-            </SecondaryButton>
-            <SecondaryButton type="button" onClick={() => addLine()}>
-              + Add line
-            </SecondaryButton>
-          </div>
+        <div>
+          <SectionTitle>Items</SectionTitle>
+          <p className="text-[14px] text-ink-3">
+            Pick each item from the price list, or choose &ldquo;Type my own item&rdquo; and fill in the details. Rates can be changed on this invoice without changing the price list.
+          </p>
         </div>
-
-        {showAddPriceItem && (
-          <div className="rounded-lg border border-line bg-surface-2 p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[13px] font-semibold text-ink">
-                Add new service / charge to Price list
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowAddPriceItem(false)}
-                className="text-[13px] text-ink-3 underline"
-              >
-                Cancel
-              </button>
-            </div>
-            {newItemError && <Status tone="bad">{newItemError}</Status>}
-            <div className="grid gap-3 sm:grid-cols-4">
-              <Field label="Service name">
-                <Input
-                  value={newItemName}
-                  onChange={(e) => setNewItemName(e.target.value)}
-                  placeholder="e.g. UT service"
-                />
-              </Field>
-              <Field label="Default rate (₹)">
-                <Input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={newItemRate}
-                  onChange={(e) => setNewItemRate(e.target.value)}
-                  placeholder="7500"
-                />
-              </Field>
-              <Field label="Unit">
-                <Input
-                  value={newItemUnit}
-                  onChange={(e) => setNewItemUnit(e.target.value)}
-                  placeholder="nos / visit"
-                />
-              </Field>
-              <Field label="SAC">
-                <Input
-                  value={newItemSac}
-                  onChange={(e) => setNewItemSac(e.target.value)}
-                  placeholder="998346"
-                />
-              </Field>
-            </div>
-            <Field label="Description on invoice line (optional)">
-              <Input
-                value={newItemDesc}
-                onChange={(e) => setNewItemDesc(e.target.value)}
-                placeholder="Defaults to service name if left blank"
-              />
-            </Field>
-            <div className="flex items-center gap-2">
-              <SecondaryButton
-                type="button"
-                disabled={savingNewItem}
-                onClick={handleCreateNewPriceItem}
-              >
-                {savingNewItem ? "Adding to price list…" : "Save to price list & use on invoice"}
-              </SecondaryButton>
-            </div>
-          </div>
-        )}
 
         <div className="space-y-3">
           {lines.map((line, index) => {
@@ -425,7 +341,7 @@ export function InvoiceDraftEditor({
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[13px] font-medium text-ink-2">
-                    Line #{index + 1}
+                    Item {index + 1}
                     {calc.minimum_charge_applied && (
                       <span className="ml-2 rounded bg-ink/10 px-2 py-0.5 text-[13px] font-semibold text-ink">
                         Minimum charge {formatINR(calc.minimum_charge)} applied
@@ -450,12 +366,12 @@ export function InvoiceDraftEditor({
 
                 <div className="grid gap-3 sm:grid-cols-12">
                   <div className="sm:col-span-4">
-                    <Field label="Price list item">
+                    <Field label="Item">
                       <Select
                         value={line.priceItemId}
                         onChange={(e) => handlePriceItemSelect(index, e.target.value)}
                       >
-                        <option value="">Choose from price list…</option>
+                        <option value="">Type my own item (not in price list)</option>
                         {availablePriceItems.map((item) => (
                           <option key={item.id} value={item.id}>
                             {item.name} — {formatINR(Number(item.default_rate) || 0)} / {item.unit}
@@ -539,10 +455,82 @@ export function InvoiceDraftEditor({
                     </Field>
                   </div>
                 </div>
+                {showAddPriceItem && targetLineForNewItem === index && (
+                  <div className="rounded-lg border border-line bg-surface-2 p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[13px] font-semibold text-ink">
+                        Add new service / charge to Price list
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowAddPriceItem(false);
+                          setTargetLineForNewItem(null);
+                        }}
+                        className="text-[13px] text-ink-3 underline"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                    {newItemError && <Status tone="bad">{newItemError}</Status>}
+                    <div className="grid gap-3 sm:grid-cols-4">
+                      <Field label="Service name">
+                        <Input
+                          value={newItemName}
+                          onChange={(e) => setNewItemName(e.target.value)}
+                          placeholder="e.g. UT service"
+                        />
+                      </Field>
+                      <Field label="Default rate (₹)">
+                        <Input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          value={newItemRate}
+                          onChange={(e) => setNewItemRate(e.target.value)}
+                          placeholder="7500"
+                        />
+                      </Field>
+                      <Field label="Unit">
+                        <Input
+                          value={newItemUnit}
+                          onChange={(e) => setNewItemUnit(e.target.value)}
+                          placeholder="nos / visit"
+                        />
+                      </Field>
+                      <Field label="SAC">
+                        <Input
+                          value={newItemSac}
+                          onChange={(e) => setNewItemSac(e.target.value)}
+                          placeholder="998346"
+                        />
+                      </Field>
+                    </div>
+                    <Field label="Description on invoice line (optional)">
+                      <Input
+                        value={newItemDesc}
+                        onChange={(e) => setNewItemDesc(e.target.value)}
+                        placeholder="Defaults to service name if left blank"
+                      />
+                    </Field>
+                    <div className="flex items-center gap-2">
+                      <SecondaryButton
+                        type="button"
+                        disabled={savingNewItem}
+                        onClick={handleCreateNewPriceItem}
+                      >
+                        {savingNewItem ? "Adding to price list…" : "Save to price list & use on invoice"}
+                      </SecondaryButton>
+                    </div>
+                  </div>
+                )}
               </div>
             );
           })}
         </div>
+        <SecondaryButton type="button" onClick={() => addLine()}>
+          + Add item
+        </SecondaryButton>
       </div>
 
       {/* Live GST & Round-Off Preview */}

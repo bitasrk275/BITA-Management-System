@@ -27,7 +27,7 @@ export async function SiteNotes({ jobId }: { jobId: string }) {
   return (
     <Card>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">Notes from site</h2>
+        <h2 className="font-sign text-[20px] font-bold">Notes from site</h2>
         <Badge>{list.length}</Badge>
       </div>
       {list.length === 0 ? (

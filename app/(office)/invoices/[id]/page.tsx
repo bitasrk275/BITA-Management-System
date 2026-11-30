@@ -251,6 +251,17 @@ export default async function InvoiceDetailPage({
     .reduce((sum, cn) => sum + (Number(cn.total) || 0), 0);
   const totalSettled = totalPaid + totalTds + totalCredited;
   const remainingBalance = Number(invoice.balance) || 0;
+  // Taxable value not yet covered by issued credit notes (a full credit cancels the invoice).
+  const creditableTaxable = Math.max(
+    0,
+    Math.round(
+      ((Number(invoice.taxable_value) || 0) -
+        creditNotes
+          .filter((cn) => cn.status === "issued")
+          .reduce((sum, cn) => sum + (Number(cn.taxable_value) || 0), 0)) *
+        100,
+    ) / 100,
+  );
   const today = todayIST();
   const invoiceAge = formatDaysSinceInvoiceDate(invoice.invoice_date, today);
   const unpaidDaysLabel = formatUnpaidInvoiceDaysLabel(invoice, today);
@@ -482,21 +493,23 @@ export default async function InvoiceDetailPage({
           </Card>
         )}
 
-        {!isProforma && isIssued && remainingBalance > 0 && (
+        {!isProforma && isIssued && creditableTaxable > 0 && (
+          <div id="credit-note" className="scroll-mt-24">
           <Card className="space-y-4">
-            <SectionTitle>3. Issue Credit Note (BITA/YY-YY/CN-0001)</SectionTitle>
-            <p className="text-[13px] text-ink-2">
-              Issue a credit note against this tax invoice for rate adjustments, short quantities or billing corrections. The credit note total reduces the invoice balance and is included in the CA GST export.
+            <SectionTitle>3. Credit note (cancel or reduce this invoice)</SectionTitle>
+            <p className="text-[14px] text-ink-2">
+              To cancel the whole invoice, keep the full amount below. For a correction, enter a smaller amount. GST is added automatically and the credit note goes into the CA GST export.
             </p>
             <form action={issueCreditNoteAction.bind(null, invoice.id)} className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Taxable credit amount (INR)">
+                <Field label="Amount before GST (INR)" hint={`Full invoice: ${formatINR(creditableTaxable)}`}>
                   <Input
                     type="number"
                     step="0.01"
                     min="0.01"
                     name="taxable_value"
-                    placeholder="e.g. 1000.00"
+                    max={creditableTaxable}
+                    defaultValue={creditableTaxable.toFixed(2)}
                     required
                   />
                 </Field>
@@ -516,6 +529,7 @@ export default async function InvoiceDetailPage({
               <SecondaryButton type="submit">Issue credit note (18% GST auto-computed)</SecondaryButton>
             </form>
           </Card>
+          </div>
         )}
 
         {isCancelled && (

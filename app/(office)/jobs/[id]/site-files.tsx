@@ -12,6 +12,8 @@ const KIND_LABEL: Record<string, string> = {
   other: "File",
 };
 
+const IMAGE_EXT = /\.(jpe?g|png|webp|gif|heic|heif)$/i;
+
 export async function SiteFiles({ jobId }: { jobId: string }) {
   const { supabase } = await requireStaff();
 
@@ -28,7 +30,9 @@ export async function SiteFiles({ jobId }: { jobId: string }) {
       const rawName = att.storage_path.split("/").pop() || att.storage_path;
       const cleanFileName = rawName.replace(/^\d+-/, "");
       const [openRes, downloadRes] = await Promise.all([
-        supabase.storage.from("documents").createSignedUrl(att.storage_path, 3600),
+        supabase.storage
+          .from("documents")
+          .createSignedUrl(att.storage_path, 3600),
         supabase.storage
           .from("documents")
           .createSignedUrl(att.storage_path, 3600, { download: cleanFileName }),
@@ -37,71 +41,132 @@ export async function SiteFiles({ jobId }: { jobId: string }) {
       return {
         ...att,
         fileName: cleanFileName,
+        isImage: IMAGE_EXT.test(att.storage_path),
         uploaderName: personRow?.full_name ?? null,
         openUrl: openRes.data?.signedUrl ?? null,
-        downloadUrl: downloadRes.data?.signedUrl ?? openRes.data?.signedUrl ?? null,
+        downloadUrl:
+          downloadRes.data?.signedUrl ?? openRes.data?.signedUrl ?? null,
       };
     }),
   );
 
+  const photos = withUrls.filter((f) => f.isImage && f.openUrl);
+  const files = withUrls.filter((f) => !(f.isImage && f.openUrl));
+
   return (
-    <Card>
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">Files from site</h2>
-        <Badge>{withUrls.length}</Badge>
-      </div>
-      {withUrls.length === 0 ? (
-        <p className="text-[15px] text-ink-3">
-          No photos or files uploaded from site yet. Technicians can upload photos, PDFs and documents directly from the phone app.
-        </p>
-      ) : (
-        <ul className="divide-y divide-line-2 text-[15px]">
-          {withUrls.map((f) => (
-            <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="truncate font-medium text-ink">
-                    {f.caption || f.fileName}
-                  </span>
-                  <Badge>{KIND_LABEL[f.kind] ?? f.kind}</Badge>
-                </div>
-                <p className="mt-0.5 truncate text-[13px] text-ink-3">
-                  {[
-                    f.caption ? f.fileName : null,
-                    f.uploaderName ? `by ${f.uploaderName}` : null,
-                    f.uploaded_at ? formatIST(f.uploaded_at) : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-              </div>
-              <div className="flex shrink-0 items-center gap-3 text-[13px] font-medium">
-                {f.openUrl ? (
-                  <a
-                    href={f.openUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-ink underline hover:text-ink-2"
+    <div id="site-files" className="scroll-mt-24">
+      <Card>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-sign text-[20px] font-bold">
+            Photos and files from site
+          </h2>
+          <Badge>{withUrls.length}</Badge>
+        </div>
+        {withUrls.length === 0 ? (
+          <p className="text-[15px] text-ink-3">
+            Nothing uploaded yet. Photos and files the technician sends from the
+            phone app show here.
+          </p>
+        ) : (
+          <div className="space-y-4">
+            {photos.length > 0 && (
+              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {photos.map((f) => (
+                  <li key={f.id} className="min-w-0">
+                    <a
+                      href={f.openUrl!}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="block overflow-hidden rounded-md border border-line bg-side"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={f.openUrl!}
+                        alt={
+                          f.caption ||
+                          `${KIND_LABEL[f.kind] ?? "Photo"} from site`
+                        }
+                        loading="lazy"
+                        className="aspect-[4/3] w-full object-cover"
+                      />
+                    </a>
+                    <p className="mt-1 truncate text-[13px] text-ink-3">
+                      {[
+                        f.caption || KIND_LABEL[f.kind] || "Photo",
+                        f.uploaderName,
+                        f.uploaded_at ? formatIST(f.uploaded_at) : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                    {f.downloadUrl && (
+                      <a
+                        href={f.downloadUrl}
+                        download={f.fileName}
+                        className="text-[13px] font-medium text-ink underline"
+                      >
+                        Download
+                      </a>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {files.length > 0 && (
+              <ul className="divide-y divide-line-2 text-[15px]">
+                {files.map((f) => (
+                  <li
+                    key={f.id}
+                    className="flex flex-wrap items-center justify-between gap-2 py-2 first:pt-0 last:pb-0"
                   >
-                    Open
-                  </a>
-                ) : (
-                  <span className="text-ink-3">{f.fileName}</span>
-                )}
-                {f.downloadUrl && (
-                  <a
-                    href={f.downloadUrl}
-                    download={f.fileName}
-                    className="text-ink underline hover:text-ink-2"
-                  >
-                    Download
-                  </a>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Card>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="truncate font-medium text-ink">
+                          {f.caption || f.fileName}
+                        </span>
+                        <Badge>{KIND_LABEL[f.kind] ?? f.kind}</Badge>
+                      </div>
+                      <p className="mt-0.5 truncate text-[13px] text-ink-3">
+                        {[
+                          f.caption ? f.fileName : null,
+                          f.uploaderName ? `by ${f.uploaderName}` : null,
+                          f.uploaded_at ? formatIST(f.uploaded_at) : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-3 text-[14px] font-medium">
+                      {f.openUrl ? (
+                        <a
+                          href={f.openUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-ink underline"
+                        >
+                          Open
+                        </a>
+                      ) : (
+                        <span className="text-ink-3">{f.fileName}</span>
+                      )}
+                      {f.downloadUrl && (
+                        <a
+                          href={f.downloadUrl}
+                          download={f.fileName}
+                          className="text-ink underline"
+                        >
+                          Download
+                        </a>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </Card>
+    </div>
   );
 }
