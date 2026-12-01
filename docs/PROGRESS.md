@@ -82,6 +82,19 @@ Next: <the next concrete step>
 Blockers / questions: <or "none">
 ```
 
+### 2026-12-01 – Naveen – Claude Code (Orion)
+Task: Reports round from BITA's feedback (PDF format, uploads, certificates, witnessed by, result, phone app report)
+Done:
+- PDF downloads now look exactly like the screen: report and invoice PDFs are printed from `/print/report/<id>` and `/print/invoice/<id>` by headless Chrome (`lib/pdf/render.ts`; `puppeteer-core` + `@sparticuz/chromium` on Vercel, local Chrome elsewhere). The old text PDF is only a fallback. Invoice sheet moved to `components/invoice-paper.tsx` so screen and PDF share it.
+- Report shows a stand-in "B ITA" mark until BITA uploads its logo in Settings (same as invoices).
+- "Witnessed by": optional field on every report type, printed under the items only when filled (PDF, screen and Word). Older saved templates get it at load time (`withWitnessedBy`).
+- Report editor: pick which of the technician's certificates for this method prints; Result is pick-or-type.
+- Report page: upload a finished report made outside the app (PDF/Word/Excel/photo, kind `final_report`, kept out of the printed report) and supporting files; files go browser → storage, then `addReportFiles` records them.
+- Phone: server fills "Testing carried out by" with the submitting technician and their certificate when left empty; the app gets an "Inspected items" table (needs APK v1.2.0). Web pairing page points to Records → Employees; clearer expired-code message.
+Files changed: `lib/pdf/render.ts`, `app/(print)/`, `components/invoice-paper.tsx`, `lib/modules/reports/paper.ts`, report/invoice PDF routes, `templates/reports/`, `lib/reports/{fields,docx}.ts`, `lib/modules/settings/templates.ts`, `lib/modules/reports/prefill.ts`, `app/(office)/review/[reportId]/{page,report-editor,report-files}.tsx`, `app/(office)/review/actions.ts`, `lib/field/{assignments,pairing}.ts`, `apps/technician/src/screens/ReportScreen.tsx`, `components/technician-web-app.tsx`
+Next: build APK v1.2.0; report number format waits for BITA's sample; move hosting to the Hostinger VPS.
+Blockers / questions: BITA's report number format.
+
 ### 2026-11-30 – Naveen – Claude Code (Orion)
 Task: Fix three issues Anand (BITA) reported after using the app
 Done:

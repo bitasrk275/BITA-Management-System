@@ -334,7 +334,7 @@ export function ReportEditor({
                       <Select
                         defaultValue={String(row.certificate_no ?? "")}
                         onChange={(e) => pickCertificate(idx, e.target.value)}
-                        className="sm:max-w-xl"
+                        className="mt-1.5 block w-full sm:max-w-xl"
                       >
                         <option value="">Choose a certificate…</option>
                         {certs.map((c) => (
