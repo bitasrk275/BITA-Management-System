@@ -599,12 +599,12 @@ export async function registerTelegramWebhookAction() {
     redirect(
       "/settings?error=" +
         encodeURIComponent(
-          "No Telegram Bot Token found. Add TELEGRAM_BOT_TOKEN in Vercel or paste it in Settings.",
+          "No Telegram Bot Token found. Add TELEGRAM_BOT_TOKEN to the server settings or paste it in Settings.",
         ),
     );
   }
 
-  const webhookUrl = "https://bita-management-system.vercel.app/api/telegram/webhook";
+  const webhookUrl = `${(process.env.APP_URL || "https://bitandt.tech").replace(/\/+$/, "")}/api/telegram/webhook`;
   const secretToken = (process.env.TELEGRAM_WEBHOOK_SECRET ?? "")
     .trim()
     .replace(/[^A-Za-z0-9_-]/g, "")

@@ -1,0 +1,8 @@
+[Unit]
+Description=Deploy the latest BITA main branch if it changed
+
+[Service]
+Type=oneshot
+User=bita
+Group=bita
+ExecStart=/srv/bita/deploy.sh

@@ -49,7 +49,8 @@ function parseCookies(header: string | null): { name: string; value: string }[] 
 
 /** Renders `path` (e.g. "/print/report/<id>") on this site as an A4 PDF. */
 export async function renderPagePdf(req: Request, path: string): Promise<Uint8Array> {
-  const origin = new URL(req.url).origin;
+  // On the VPS the app prints from its own local address (PDF_RENDER_ORIGIN), skipping the internet round trip.
+  const origin = (process.env.PDF_RENDER_ORIGIN || new URL(req.url).origin).replace(/\/+$/, "");
   const browser = await launchBrowser();
   try {
     const page = await browser.newPage();
