@@ -2,7 +2,7 @@
   "expo": {
     "name": "BITA Field",
     "slug": "bita-field",
-    "version": "1.2.1",
+    "version": "1.3.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "assetBundlePatterns": [
@@ -39,6 +39,18 @@
       ],
       "expo-secure-store",
       "expo-status-bar"
-    ]
+    ],
+    "runtimeVersion": "1",
+    "updates": {
+      "enabled": true,
+      "url": "https://bitandt.tech/api/app-updates/manifest",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0,
+      "codeSigningCertificate": "./certs/certificate.pem",
+      "codeSigningMetadata": {
+        "keyid": "main",
+        "alg": "rsa-v1_5-sha256"
+      }
+    }
   }
 }

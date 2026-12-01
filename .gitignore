@@ -74,3 +74,6 @@ apps/technician/ios/
 /*.jpeg
 /*.png
 /*.html
+
+# Over-the-air update build output
+apps/technician/dist-update/

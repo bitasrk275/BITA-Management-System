@@ -1,12 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { TechnicianWebApp } from "@/components/technician-web-app";
+import { PhoneLinkPanel } from "./phone-link-panel";
 
 export const metadata: Metadata = {
   title: "BITA Field Technician App",
 };
 
-export default function FieldAppPage() {
+export default async function FieldAppPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ code?: string; expires?: string; tech?: string; error?: string; unlinked?: string }>;
+}) {
+  const search = await searchParams;
   return (
     <div className="min-h-screen bg-paper">
       <header className="border-b border-line bg-white px-4 py-3">
@@ -27,6 +33,7 @@ export default function FieldAppPage() {
           </Link>
         </div>
       </header>
+      <PhoneLinkPanel search={search} />
       <TechnicianWebApp />
     </div>
   );
