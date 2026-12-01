@@ -2,7 +2,7 @@
   "expo": {
     "name": "BITA Field",
     "slug": "bita-field",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "assetBundlePatterns": [
