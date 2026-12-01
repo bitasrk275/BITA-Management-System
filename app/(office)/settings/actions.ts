@@ -630,10 +630,7 @@ export async function registerTelegramWebhookAction() {
       result?: { username?: string };
     };
     if (!whData.ok) {
-      redirect(
-        "/settings?error=" +
-          encodeURIComponent(whData.description ?? "Telegram setWebhook call failed."),
-      );
+      throw new Error(whData.description ?? "Telegram setWebhook call failed.");
     }
 
     const detectedUsername = meData.result?.username ?? config.bot_username;

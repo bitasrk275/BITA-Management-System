@@ -270,7 +270,7 @@ export default async function SettingsPage({
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* LEFT COLUMN */}
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           {/* 1. Company Profile & Invoice Sheet Details */}
           <Card>
             <SectionTitle>1. Company Profile & Invoice Header / Bank Details</SectionTitle>
@@ -617,7 +617,7 @@ export default async function SettingsPage({
         </div>
 
         {/* RIGHT COLUMN */}
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           {/* 6. Telegram Executive Bot */}
           <Card>
             <SectionTitle>6. Telegram Executive Bot & Real-Time Alerts</SectionTitle>

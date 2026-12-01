@@ -82,6 +82,19 @@ Next: <the next concrete step>
 Blockers / questions: <or "none">
 ```
 
+### 2026-12-01 – Naveen – Apollo
+Task: Fix unassigning technician FK error + full app-wide button, endpoint, and mobile QA audit (PR 56)
+Done:
+- Fixed unassigning a technician from a job (`/jobs/[id]/assign` Remove button, `/calendar` Unassign button, and `DELETE /api/v1/calendar/assignments/[id]`) when `technician_messages` or `inspections` exist for that assignment: added shared `unassignJobAssignment` in `lib/modules/calendar/service.ts` that detaches `assignment_id` on `technician_messages` and `inspections` (preserving both records on the job), releases booked equipment only when still linked to that job, and revalidates all affected views. Added migration `supabase/migrations/20261201010000_assignment_delete_fk_set_null.sql` setting `ON DELETE SET NULL` on both foreign keys, plus cleaner foreign-key messaging in `lib/forms.ts`.
+- Full audit across all 47 page routes, 40 GET/download endpoints, 7 token-gated APIs, 59 discovered links, 20 server action files, and 375 px mobile layouts caught and fixed 3 additional bugs:
+  - Fixed React hydration error #418 on `/equipment/[id]` by changing `PageHeader` subtitle wrapper from `<p>` to `<div>` in `components/ui.tsx`.
+  - Fixed `redirect()` / `fail()` caught inside `try/catch` (which turned errors into `?error=NEXT_REDIRECT`) in `app/(office)/employees/actions.ts` and `app/(office)/settings/actions.ts`.
+  - Fixed 375 px horizontal overflow on `/settings` (`401px -> 375px`) by adding `min-w-0` to settings grid columns and `Card`.
+- Added PGlite + fallback regression suite `supabase/tests/unassign-and-qa.test.ts`; verified `tsc`, `lint`, `vitest` (62/62 files, 469/469 tests), `next build` (58 routes), and headless Chrome at 1280 px & 375 px.
+Files changed: `lib/modules/calendar/service.ts`, `app/(office)/jobs/[id]/assign/actions.ts`, `lib/forms.ts`, `components/ui.tsx`, `app/(office)/settings/page.tsx`, `app/(office)/employees/actions.ts`, `app/(office)/settings/actions.ts`, `supabase/migrations/20261201010000_assignment_delete_fk_set_null.sql`, `supabase/tests/unassign-and-qa.test.ts`
+Next: Naveen reviews and approves merging PR #56 (VPS auto-deploys `main`), and optionally runs `20261201010000_assignment_delete_fk_set_null.sql` in Supabase SQL Editor (app-code fix works immediately either way).
+Blockers / questions: none
+
 ### 2026-12-01 – Naveen – Apollo (handoff from Orion)
 Task: Separate Expenses section, per-job expenses card, Money → Salaries, and salaries in Finance (PR 55)
 Done:

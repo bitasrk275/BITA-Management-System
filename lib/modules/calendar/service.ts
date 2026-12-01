@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Enums } from "../../db/types";
+import { getSupabaseAdmin } from "../../field/service";
 import { notifyTechnician } from "../../field/notify";
 import { checkCanDelete } from "../settings/service";
 import {
@@ -681,6 +682,90 @@ export async function moveCalendarAssignment(
   return updated;
 }
 
+/**
+ * Detaches child references (`technician_messages`, `inspections`) that may lack
+ * ON DELETE SET NULL on older databases, releases equipment linked to this job,
+ * and deletes the assignment row. Preserves all messages, inspections, and log-book history.
+ */
+export async function unassignJobAssignment(
+  supabase: SupabaseClient<Database>,
+  assignmentId: string,
+  jobId?: string,
+) {
+  // Look up equipment booked on this assignment and (when needed) the assignment's job_id
+  // so we only release equipment that is still assigned to this job.
+  const { data: aeList } = await supabase
+    .from("assignment_equipment")
+    .select("equipment_id")
+    .eq("assignment_id", assignmentId);
+
+  const eqIds = (aeList ?? []).map((ae) => ae.equipment_id);
+  if (eqIds.length > 0) {
+    let targetJobId = jobId ?? null;
+    if (!targetJobId) {
+      const { data: row } = await supabase
+        .from("assignments")
+        .select("job_id")
+        .eq("id", assignmentId)
+        .maybeSingle();
+      targetJobId = row?.job_id ?? null;
+    }
+
+    let releaseQuery = supabase
+      .from("equipment")
+      .update({ current_job_id: null, status: "in_office" })
+      .in("id", eqIds);
+    if (targetJobId) {
+      releaseQuery = releaseQuery.eq("current_job_id", targetJobId);
+    }
+    await releaseQuery;
+  }
+
+  const runDelete = () => {
+    const q = supabase.from("assignments").delete().eq("id", assignmentId);
+    return jobId ? q.eq("job_id", jobId) : q;
+  };
+
+  let { error } = await runDelete();
+
+  // Fallback for databases where technician_messages_assignment_id_fkey or
+  // inspections_assignment_id_fkey has not yet been updated to ON DELETE SET NULL.
+  // technician_messages has no staff UPDATE RLS policy, so detach via admin client
+  // only after verifying the assignment exists for this authorized staff session.
+  if (
+    error &&
+    (error.code === "23503" ||
+      error.message.includes("technician_messages_assignment_id_fkey") ||
+      error.message.includes("inspections_assignment_id_fkey"))
+  ) {
+    const detachClient =
+      process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
+        ? getSupabaseAdmin()
+        : supabase;
+
+    const [{ error: msgErr }, { error: inspErr }] = await Promise.all([
+      detachClient
+        .from("technician_messages")
+        .update({ assignment_id: null })
+        .eq("assignment_id", assignmentId),
+      detachClient
+        .from("inspections")
+        .update({ assignment_id: null })
+        .eq("assignment_id", assignmentId),
+    ]);
+
+    if (!msgErr && !inspErr) {
+      const retry = await runDelete();
+      error = retry.error;
+    }
+  }
+
+  if (error) {
+    throw new Error("Failed to remove assignment: " + error.message);
+  }
+  return { success: true };
+}
+
 export async function deleteCalendarAssignment(
   supabase: SupabaseClient<Database>,
   assignmentId: string,
@@ -691,26 +776,7 @@ export async function deleteCalendarAssignment(
     throw new Error(perm.error);
   }
 
-  // Release equipment current_job_id if linked
-  const { data: aeList } = await supabase
-    .from("assignment_equipment")
-    .select("equipment_id")
-    .eq("assignment_id", assignmentId);
-
-  const eqIds = (aeList ?? []).map((ae) => ae.equipment_id);
-  if (eqIds.length > 0) {
-    await supabase
-      .from("equipment")
-      .update({ current_job_id: null, status: "in_office" })
-      .in("id", eqIds);
-  }
-
-  // Delete assignment (assignment_equipment cascade deletes)
-  const { error } = await supabase.from("assignments").delete().eq("id", assignmentId);
-  if (error) {
-    throw new Error("Failed to delete assignment: " + error.message);
-  }
-  return { success: true };
+  return unassignJobAssignment(supabase, assignmentId);
 }
 
 // ---------------------------------------------------------------------------

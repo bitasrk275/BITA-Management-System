@@ -76,7 +76,7 @@ export async function updateEmployeeAction(employeeId: string, formData: FormDat
   try {
     const input = parseEmployeeInput(raw, { includeCompensation: isManagement });
     if (employeeId === person?.id && (!input.active || !input.roles.includes("management"))) {
-      fail(path, "You cannot deactivate yourself or remove your own management role.");
+      throw new Error("You cannot deactivate yourself or remove your own management role.");
     }
     await updateEmployee(supabase, employeeId, input);
   } catch (err) {

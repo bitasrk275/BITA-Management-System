@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireStaff } from "@/lib/auth";
 import { friendlyError, text } from "@/lib/forms";
+import { unassignJobAssignment } from "@/lib/modules/calendar/service";
 import { notifyTechnician } from "../../../../../lib/field/notify";
 
 export async function assignTechnician(jobId: string, fd: FormData) {
@@ -136,18 +137,23 @@ export async function updateAssignment(jobId: string, assignmentId: string, fd: 
 }
 
 export async function removeAssignment(jobId: string, assignmentId: string) {
-  const { supabase } = await requireStaff();
-  const { error } = await supabase
-    .from("assignments")
-    .delete()
-    .eq("id", assignmentId)
-    .eq("job_id", jobId);
+  const { supabase, person } = await requireStaff();
+  if (!person?.roles.some((r) => r === "management" || r === "office")) {
+    redirect(`/jobs/${jobId}/assign?error=` + encodeURIComponent("Only management or office staff can remove assignments."));
+  }
 
-  if (error) {
-    redirect(`/jobs/${jobId}/assign?error=` + encodeURIComponent(friendlyError(error.message)));
+  try {
+    await unassignJobAssignment(supabase, assignmentId, jobId);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Could not remove assignment.";
+    redirect(`/jobs/${jobId}/assign?error=` + encodeURIComponent(friendlyError(message)));
   }
 
   revalidatePath(`/jobs/${jobId}`);
   revalidatePath(`/jobs/${jobId}/assign`);
+  revalidatePath("/calendar");
+  revalidatePath("/log-book");
+  revalidatePath("/dashboard");
+  revalidatePath("/office");
   redirect(`/jobs/${jobId}/assign?saved=1`);
 }
