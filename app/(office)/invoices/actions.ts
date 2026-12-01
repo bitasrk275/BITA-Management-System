@@ -924,3 +924,34 @@ export async function recordMultiJobPaymentAction(formData: FormData) {
   }
   redirect(`${returnTo}${returnTo.includes("?") ? "&" : "?"}saved=1`);
 }
+
+// BITA signs the downloaded invoice PDF in Adobe, then uploads the signed copy here (any file type).
+// The browser uploads the file straight to storage; this records it on the invoice.
+export async function saveSignedInvoicePdf(
+  invoiceId: string,
+  path: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!validUuid(invoiceId)) return { ok: false, error: "Invalid invoice." };
+  const { supabase, person } = await requireStaff();
+  if (!person?.roles.some((r) => r === "management" || r === "office")) {
+    return { ok: false, error: "Only management or office can upload a signed invoice." };
+  }
+  if (!path.startsWith(`invoices/${invoiceId}/`) || path.includes("..")) {
+    return { ok: false, error: "The file was not uploaded to this invoice." };
+  }
+  const { data: invoice } = (await invoicesTable(supabase)
+    .select("id, status, job_id")
+    .eq("id", invoiceId)
+    .maybeSingle()) as { data: { id: string; status: string; job_id: string | null } | null };
+  if (!invoice) return { ok: false, error: "Invoice not found." };
+  if (invoice.status === "draft" || invoice.status === "cancelled") {
+    return { ok: false, error: "Issue the invoice first, then sign it and upload the signed PDF." };
+  }
+
+  const { error } = await invoicesTable(supabase).update({ pdf_path: path }).eq("id", invoiceId);
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath(`/invoices/${invoiceId}`);
+  revalidatePath("/invoices");
+  return { ok: true };
+}

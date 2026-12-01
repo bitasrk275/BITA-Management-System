@@ -180,9 +180,15 @@ export function InvoicePaper({
                 <div className="whitespace-pre-line text-[12.5px] leading-snug">
                   {spec.seller.bankDetailsPlaceholder}
                 </div>
-                <div className="hidden sm:flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-emerald-700/70 text-[10px] font-bold text-emerald-800">
-                  BITA
-                </div>
+                {/* Company seal, as on BITA's own invoices (only on issued invoices). */}
+                {!spec.isDraft && spec.seller.sealUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={spec.seller.sealUrl}
+                    alt="Company seal"
+                    className="h-16 w-16 shrink-0 object-contain"
+                  />
+                ) : null}
               </div>
             </td>
             <td className="border-r border-neutral-800 px-2 py-2.5 text-center align-bottom text-[14px] font-semibold">
@@ -211,29 +217,11 @@ export function InvoicePaper({
           </div>
         </div>
 
-        <div className="p-3 flex flex-col justify-between text-center">
+        {/* Left empty: BITA signs the downloaded PDF digitally in Adobe, then uploads it back. */}
+        <div className="flex min-h-[110px] flex-col p-3 text-center">
           <div className="text-[13.5px] font-semibold">
             For {spec.seller.name}
           </div>
-          {!spec.isDraft && spec.seller.sealUrl ? (
-            <div className="my-1 flex justify-center">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={spec.seller.sealUrl}
-                alt="Approved company seal"
-                className="h-16 w-16 object-contain"
-              />
-            </div>
-          ) : (
-            <div className="my-4 text-[11.5px] text-neutral-600 italic">
-              Authorised Signatory
-            </div>
-          )}
-          {!spec.isDraft && spec.seller.sealUrl && (
-            <div className="text-[11.5px] font-semibold text-neutral-700">
-              Authorised Signatory
-            </div>
-          )}
         </div>
       </div>
     </div>
