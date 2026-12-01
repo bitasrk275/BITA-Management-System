@@ -12,7 +12,8 @@ export async function middleware(request: NextRequest) {
   if (
     pathname.startsWith("/api/field") ||
     pathname.startsWith("/api/telegram") ||
-    pathname.startsWith("/api/reminders")
+    pathname.startsWith("/api/reminders") ||
+    pathname.startsWith("/api/app-updates")
   ) {
     return response;
   }

@@ -28,6 +28,11 @@ export async function requireUser() {
   return { supabase, user, person };
 }
 
+// The logged-in user and person, if any, without sending anyone to /login.
+export async function optionalUser() {
+  return fetchAuthContext();
+}
+
 export function isStaff(roles: readonly string[] | undefined) {
   return !!roles?.some((r) => (STAFF_ROLES as readonly string[]).includes(r));
 }
