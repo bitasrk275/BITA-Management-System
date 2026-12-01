@@ -11,7 +11,7 @@ export function PageHeader({ title, subtitle, action }: { title: string; subtitl
     <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
         <h1 className="font-sign text-[28px] font-bold leading-[1.1] tracking-[-0.01em] text-ink text-balance sm:text-[32px]">{title}</h1>
-        {subtitle && <p className="mt-1.5 max-w-[70ch] text-[15px] text-ink-2">{subtitle}</p>}
+        {subtitle && <div className="mt-1.5 max-w-[70ch] text-[15px] text-ink-2">{subtitle}</div>}
       </div>
       {action && <div className="flex flex-wrap gap-2 sm:justify-end [&>*]:grow sm:[&>*]:grow-0">{action}</div>}
     </header>
@@ -98,7 +98,7 @@ export function SavedNote() {
 
 // A bordered surface. Never nest one Card inside another.
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-lg border border-line bg-white p-4 sm:p-5 ${className}`}>{children}</div>;
+  return <div className={`min-w-0 rounded-lg border border-line bg-white p-4 sm:p-5 ${className}`}>{children}</div>;
 }
 
 export function Badge({ children }: { children: ReactNode }) {
