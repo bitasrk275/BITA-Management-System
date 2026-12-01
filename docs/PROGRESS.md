@@ -82,6 +82,19 @@ Next: <the next concrete step>
 Blockers / questions: <or "none">
 ```
 
+### 2026-12-01 – Naveen – Apollo (handoff from Orion)
+Task: Separate Expenses section, per-job expenses card, Money → Salaries, and salaries in Finance (PR 55)
+Done:
+- Moved Expenses to its own top-level menu item (`/expenses`) showing monthly job costs, office & general expenses (rent, fuel, utilities, purchases), and salaries paid in one place. `/log-book` still works and redirects cleanly or stays linked under Expenses.
+- Added an Expenses card (`#expenses`) directly on every job page (`/jobs/[id]`) so office staff can record and review travel, lodging, consumables, equipment hire, and other costs without leaving the job.
+- Added **Money → Salaries** (`/salaries`) for management (gated by `view_salaries` RLS permission) to calculate monthly salary due (monthly salary + per-job allowance) and record salary payments.
+- Updated **Finance** (`/finance`) monthly income vs expenses report and CSV export to include salaries paid and compute net surplus (`taxable - expenses - salaries`).
+- Fixed `salary_payments` RLS select policy and table grants in `supabase/migrations/20261201000000_expenses_and_salaries.sql` so management soft-delete works cleanly; tightened the 6-item phone bottom bar for 375 px with zero overflow or clipping; added PGlite RLS + Finance tests (`supabase/tests/expenses-and-salaries.test.ts`).
+- Verified `tsc`, `lint`, `vitest` (61 files / 466 tests), `next build`, and local Chrome checks on `/expenses`, `/salaries`, `/jobs/[id]`, and `/finance` at 1280 px and 375 px.
+Files changed: `supabase/migrations/20261201000000_expenses_and_salaries.sql`, `lib/db/types.ts`, `components/app-shell.tsx`, `app/(office)/expenses/`, `app/(office)/salaries/`, `app/(office)/jobs/[id]/{page,job-expenses}.tsx`, `app/(office)/finance/page.tsx`, `lib/modules/salaries/`, `lib/modules/log-book/`, `lib/modules/finance/`, `supabase/tests/expenses-and-salaries.test.ts`
+Next: Run `supabase/migrations/20261201000000_expenses_and_salaries.sql` in Supabase (`bita-dev`), then merge PRs in order **53 → 54 → 55** (Hostinger VPS `bitandt.tech` auto-deploys `main`).
+Blockers / questions: Migration `20261201000000_expenses_and_salaries.sql` needs Naveen to apply in Supabase before Salaries can save records.
+
 ### 2026-12-01 – Naveen – Claude Code (Orion)
 Task: Reports round from BITA's feedback (PDF format, uploads, certificates, witnessed by, result, phone app report)
 Done:

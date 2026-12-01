@@ -344,10 +344,10 @@ export default async function FinanceReportsPage({
             label: "Download CSV",
           }}
         >
-          3. Monthly income vs job expenses (FY {monthly.fy})
+          3. Monthly income vs expenses and salaries (FY {monthly.fy})
         </SectionTitle>
         <div className="overflow-x-auto rounded-lg border border-line bg-white">
-          <table className="w-full min-w-[760px] border-collapse text-left text-[14px]">
+          <table className="w-full min-w-[860px] border-collapse text-left text-[14px]">
             <thead>
               <tr className="border-b border-line bg-surface text-[13px] font-medium text-ink-3">
                 <th className="px-3.5 py-2.5">Month</th>
@@ -356,7 +356,12 @@ export default async function FinanceReportsPage({
                 <th className="px-3 py-2.5 text-right">GST</th>
                 <th className="px-3 py-2.5 text-right">Gross income</th>
                 <th className="px-3 py-2.5 text-right">Credit notes</th>
-                <th className="px-3 py-2.5 text-right">Job expenses</th>
+                <th className="px-3 py-2.5 text-right">
+                  <Link href="/expenses" className="underline">Expenses</Link>
+                </th>
+                <th className="px-3 py-2.5 text-right">
+                  <Link href="/salaries" className="underline">Salaries</Link>
+                </th>
                 <th className="px-3.5 py-2.5 text-right">Operating surplus</th>
               </tr>
             </thead>
@@ -370,6 +375,7 @@ export default async function FinanceReportsPage({
                   <td className="px-3 py-2 text-right font-mono text-ink">{formatINR(m.gross_income)}</td>
                   <td className="px-3 py-2 text-right font-mono text-ink-3">{formatINR(m.credit_notes_total)}</td>
                   <td className="px-3 py-2 text-right font-mono text-ink-2">{formatINR(m.expenses_total)}</td>
+                  <td className="px-3 py-2 text-right font-mono text-ink-2">{formatINR(m.salaries_total)}</td>
                   <td
                     className={`px-3.5 py-2 text-right font-mono font-medium ${
                       m.net_operating_surplus < 0 ? "text-bad" : "text-ink"
@@ -389,6 +395,7 @@ export default async function FinanceReportsPage({
                 <td className="px-3 py-2.5 text-right font-mono">{formatINR(monthly.totals.gross_income)}</td>
                 <td className="px-3 py-2.5 text-right font-mono">{formatINR(monthly.totals.credit_notes_total)}</td>
                 <td className="px-3 py-2.5 text-right font-mono">{formatINR(monthly.totals.expenses_total)}</td>
+                <td className="px-3 py-2.5 text-right font-mono">{formatINR(monthly.totals.salaries_total)}</td>
                 <td className="px-3.5 py-2.5 text-right font-mono font-semibold">
                   {formatINR(monthly.totals.net_operating_surplus)}
                 </td>

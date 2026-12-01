@@ -107,6 +107,7 @@ export interface MonthlyIncomeExpenseRow {
   credit_notes_total: number;
   net_income: number;
   expenses_total: number;
+  salaries_total: number;
   net_operating_surplus: number;
 }
 
@@ -126,6 +127,7 @@ export interface MonthlyIncomeVsExpensesReport {
     credit_notes_total: number;
     net_income: number;
     expenses_total: number;
+    salaries_total: number;
     net_operating_surplus: number;
   };
 }
@@ -421,8 +423,9 @@ export function monthlyIncomeVsExpensesToCsv(report: MonthlyIncomeVsExpensesRepo
     "Gross Income (INR)",
     "Credit Notes (INR)",
     "Net Income (INR)",
-    "Job Expenses (INR)",
-    "Operating Surplus (Taxable - Expenses) (INR)",
+    "Expenses (INR)",
+    "Salaries (INR)",
+    "Operating Surplus (Taxable - Expenses - Salaries) (INR)",
   ];
   const rows = report.months.map((m) => [
     m.label,
@@ -436,6 +439,7 @@ export function monthlyIncomeVsExpensesToCsv(report: MonthlyIncomeVsExpensesRepo
     m.credit_notes_total.toFixed(2),
     m.net_income.toFixed(2),
     m.expenses_total.toFixed(2),
+    (m.salaries_total ?? 0).toFixed(2),
     m.net_operating_surplus.toFixed(2),
   ]);
   rows.push([
@@ -450,6 +454,7 @@ export function monthlyIncomeVsExpensesToCsv(report: MonthlyIncomeVsExpensesRepo
     report.totals.credit_notes_total.toFixed(2),
     report.totals.net_income.toFixed(2),
     report.totals.expenses_total.toFixed(2),
+    (report.totals.salaries_total ?? 0).toFixed(2),
     report.totals.net_operating_surplus.toFixed(2),
   ]);
   return buildCsv(headers, rows);

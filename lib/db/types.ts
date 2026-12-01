@@ -978,7 +978,7 @@ export type Database = {
           deleted_by: string | null
           expense_date: string
           id: string
-          job_id: string
+          job_id: string | null
           kind: string
           log_book_id: string | null
           note: string | null
@@ -992,7 +992,7 @@ export type Database = {
           deleted_by?: string | null
           expense_date?: string
           id?: string
-          job_id: string
+          job_id?: string | null
           kind?: string
           log_book_id?: string | null
           note?: string | null
@@ -1006,7 +1006,7 @@ export type Database = {
           deleted_by?: string | null
           expense_date?: string
           id?: string
-          job_id?: string
+          job_id?: string | null
           kind?: string
           log_book_id?: string | null
           note?: string | null
@@ -1928,6 +1928,63 @@ export type Database = {
           {
             foreignKeyName: "price_items_deleted_by_fkey"
             columns: ["deleted_by"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      salary_payments: {
+        Row: {
+          amount: number
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          deleted_by: string | null
+          id: string
+          mode: string
+          note: string | null
+          paid_on: string
+          person_id: string
+          salary_month: string
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          id?: string
+          mode?: string
+          note?: string | null
+          paid_on?: string
+          person_id: string
+          salary_month: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          id?: string
+          mode?: string
+          note?: string | null
+          paid_on?: string
+          person_id?: string
+          salary_month?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "salary_payments_deleted_by_fkey"
+            columns: ["deleted_by"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "salary_payments_person_id_fkey"
+            columns: ["person_id"]
             isOneToOne: false
             referencedRelation: "people"
             referencedColumns: ["id"]

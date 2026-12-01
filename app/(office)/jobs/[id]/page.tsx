@@ -13,8 +13,10 @@ import { formatINR, JOB_STATUS_LABEL, METHOD_LABEL } from "../labels";
 import { jobFormOptions } from "../options";
 import { JobMoneyActions } from "./money-actions";
 import { SiteFiles } from "./site-files";
+import { JobExpenses } from "./job-expenses";
 import {
   DELETE_BLOCKED_HELP,
+  creditedTaxable,
   invoiceLabel,
   isInvoiceBlockingDelete,
   type InvoiceForDeleteCheck,
@@ -84,6 +86,10 @@ export default async function JobPage({
   const invoiceRows = invoices.data ?? [];
   const assignmentRows = assignments.data ?? [];
   const issued = invoiceRows.filter((i) => ["issued", "partly_paid", "paid"].includes(i.status ?? ""));
+  // Billed for this job before GST: issued tax invoices less credit notes.
+  const invoicedTaxable = (issued as unknown as (InvoiceForDeleteCheck & { kind: string })[])
+    .filter((i) => i.kind === "tax_invoice")
+    .reduce((sum, i) => sum + (Number(i.taxable_value) || 0) - creditedTaxable(i), 0);
   const approvedReport = reportRows.find((r) => r.status === "approved" || r.status === "sent" || r.approved_at);
   const openReport = reportRows.find((r) => r.status === "draft" || r.status === "in_review");
   const siteDone =
@@ -273,6 +279,7 @@ export default async function JobPage({
           </Card>
 
           <JobMoneyActions job={job} customer={customer.data} reports={reports.data ?? []} invoices={invoices.data ?? []} />
+          <JobExpenses jobId={job.id} invoicedTaxable={invoicedTaxable} />
 
         </div>
 

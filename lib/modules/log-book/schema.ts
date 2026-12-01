@@ -1,7 +1,18 @@
 export const LOG_BOOK_STATUSES = ["scheduled", "completed", "cancelled"] as const;
 export type LogBookStatus = (typeof LOG_BOOK_STATUSES)[number];
 
-export const EXPENSE_KINDS = ["travel", "food", "lodging", "consumables", "other"] as const;
+// Job costs (travel, food, lodging, consumables) and general office costs (fuel, rent, utilities, purchases).
+export const EXPENSE_KINDS = [
+  "travel",
+  "food",
+  "lodging",
+  "consumables",
+  "fuel",
+  "rent",
+  "utilities",
+  "purchases",
+  "other",
+] as const;
 export type ExpenseKind = (typeof EXPENSE_KINDS)[number];
 
 export const EXPENSE_KIND_LABELS: Record<ExpenseKind, string> = {
@@ -9,11 +20,16 @@ export const EXPENSE_KIND_LABELS: Record<ExpenseKind, string> = {
   food: "Food",
   lodging: "Lodging",
   consumables: "Consumables",
+  fuel: "Fuel",
+  rent: "Rent",
+  utilities: "Electricity, phone & internet",
+  purchases: "Purchases",
   other: "Other",
 };
 
 export interface CreateJobExpenseInput {
-  job_id: string;
+  /** Empty for a general expense not tied to a job. */
+  job_id: string | null;
   log_book_id?: string | null;
   person_id?: string | null;
   expense_date?: string;
@@ -89,9 +105,11 @@ export function parseMonthRange(monthStr?: string | null): {
 }
 
 export function parseJobExpenseInput(raw: Record<string, unknown>): CreateJobExpenseInput {
-  const jobId = typeof raw.job_id === "string" ? raw.job_id.trim() : "";
-  if (!isValidUuid(jobId)) {
-    throw new Error("A valid job is required for the expense.");
+  // A job is optional: general expenses (rent, fuel, purchases) are not tied to one.
+  const jobIdRaw = typeof raw.job_id === "string" ? raw.job_id.trim() : "";
+  const jobId = jobIdRaw ? jobIdRaw : null;
+  if (jobId && !isValidUuid(jobId)) {
+    throw new Error("Invalid job reference.");
   }
 
   const logBookIdRaw = typeof raw.log_book_id === "string" ? raw.log_book_id.trim() : "";
@@ -108,7 +126,7 @@ export function parseJobExpenseInput(raw: Record<string, unknown>): CreateJobExp
 
   const kindRaw = typeof raw.kind === "string" ? raw.kind.trim().toLowerCase() : "travel";
   if (!isExpenseKind(kindRaw)) {
-    throw new Error("Choose a valid expense kind (travel, food, lodging, consumables, or other).");
+    throw new Error("Choose a valid expense type.");
   }
 
   const amountNum =
@@ -118,8 +136,8 @@ export function parseJobExpenseInput(raw: Record<string, unknown>): CreateJobExp
         ? Number(raw.amount)
         : NaN;
 
-  if (!Number.isFinite(amountNum) || amountNum < 0) {
-    throw new Error("Enter a valid non-negative expense amount.");
+  if (!Number.isFinite(amountNum) || amountNum <= 0) {
+    throw new Error("Enter the expense amount (more than zero).");
   }
 
   const expenseDateRaw =
@@ -199,13 +217,7 @@ export function computeExpenseTotals(
   byKind: Record<ExpenseKind, number>;
 } {
   const byJob: Record<string, number> = {};
-  const byKind: Record<ExpenseKind, number> = {
-    travel: 0,
-    food: 0,
-    lodging: 0,
-    consumables: 0,
-    other: 0,
-  };
+  const byKind = Object.fromEntries(EXPENSE_KINDS.map((k) => [k, 0])) as Record<ExpenseKind, number>;
 
   let totalAll = 0;
   let monthlyTotal = 0;
