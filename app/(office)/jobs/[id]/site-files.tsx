@@ -9,6 +9,7 @@ const KIND_LABEL: Record<string, string> = {
   drawing: "Drawing",
   supporting_document: "Document",
   purchase_order: "PO file",
+  final_report: "Finished report",
   other: "File",
 };
 

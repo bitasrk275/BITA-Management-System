@@ -130,7 +130,7 @@ export async function redeemPairingCode(
     return {
       ok: false,
       status: 400,
-      error: "Invalid or expired pairing code.",
+      error: "Invalid or expired pairing code. Codes work once and only for 15 minutes; ask the office for a new one.",
     };
   }
 
@@ -155,7 +155,7 @@ export async function redeemPairingCode(
     return {
       ok: false,
       status: 400,
-      error: "Invalid or expired pairing code.",
+      error: "Invalid or expired pairing code. Codes work once and only for 15 minutes; ask the office for a new one.",
     };
   }
 

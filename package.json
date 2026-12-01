@@ -12,10 +12,12 @@
     "check:queries": "node scripts/check-queries.mjs"
   },
   "dependencies": {
+    "@sparticuz/chromium": "153.0.0",
     "@supabase/ssr": "0.7.0",
     "@supabase/supabase-js": "2.57.4",
     "docx": "9.13.0",
     "next": "15.5.29",
+    "puppeteer-core": "25.17.0",
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "read-excel-file": "9.3.12"

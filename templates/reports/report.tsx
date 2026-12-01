@@ -99,7 +99,9 @@ export function ReportTemplate({ method: input, document }: { method: ReportMeth
             {document.letterhead.contactLines?.map((line, index) => <div key={index}>{line}</div>)}
           </td>
           <td colSpan={layout.header[1]} rowSpan={method === "MPT" ? 2 : undefined} className="report-logo-cell">
-            {document.letterhead.logoUrl && <PrintImage src={document.letterhead.logoUrl} alt="Company logo" className="report-logo" />}
+            {document.letterhead.logoUrl
+              ? <PrintImage src={document.letterhead.logoUrl} alt="Company logo" className="report-logo" />
+              : <span className="report-logo-mark" aria-label="BITA">B<span>ITA</span></span>}
           </td>
           <td colSpan={layout.header[2]} className="report-number">
             REPORT NO.<br />
@@ -166,6 +168,7 @@ export function ReportTemplate({ method: input, document }: { method: ReportMeth
         </tr>)}
       </tbody>
     </table>
+    {r.witnessed_by && String(r.witnessed_by).trim() ? <p className="report-witness">Witnessed by: <strong>{String(r.witnessed_by).trim()}</strong></p> : null}
     {document.approval.approved === true && <section className="report-signoff" aria-label="Approved signature and seal">
       <p>For {document.letterhead.name}</p>
       <div className="report-signature-images">

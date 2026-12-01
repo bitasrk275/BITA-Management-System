@@ -126,6 +126,8 @@ export const SHARED_FIELDS = [
   field("project", "Project", "text", false, { fieldType: "typed" }),
   field("inspection_site", "Inspection site", "text", true, { fieldType: "typed" }),
   field("inspection_date", "Inspection date", "date", true, { fieldType: "dropdown" }),
+  // Printed under the items only when filled in.
+  field("witnessed_by", "Witnessed by", "text", false, { fieldType: "typed" }),
 ] as const;
 
 export const TECHNICIAN_FIELDS = [

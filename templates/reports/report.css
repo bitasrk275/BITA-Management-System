@@ -13,6 +13,9 @@
 .report-number { text-align: left; font-size: 10pt; }
 .report-logo-cell { text-align: center; }
 .report-logo { display: inline-block; max-width: 100%; max-height: 22mm; object-fit: contain; }
+/* Same stand-in mark as the invoice until BITA uploads its logo in Settings. */
+.report-logo-mark { display: inline-flex; align-items: center; justify-content: center; width: 18mm; height: 18mm; border: .6mm solid #000; border-radius: 1mm; font: 900 22pt/1 Georgia, "Times New Roman", serif; letter-spacing: -1pt; }
+.report-logo-mark span { margin-left: .6mm; padding: .4mm .8mm; border-radius: .6mm; background: #000; color: #fff; font: 700 6.5pt/1 Arial, sans-serif; letter-spacing: 0; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 .report-table .report-title { height: 7mm; text-align: center; font-size: 12pt; font-weight: 700; }
 .report-client-row { height: 7mm; }
 .report-client-row th { font-size: 10pt; }
@@ -25,6 +28,7 @@
 .report-item-row td { height: 10mm; vertical-align: top; padding-top: 3mm; }
 .report-item-row:only-child td { height: 63mm; }
 .report-item-row .report-quantity { text-align: center; }
+.report-witness { margin: 3mm 0 0; font-size: 11pt; }
 .report-signoff { margin-top: 4mm; min-height: 22mm; font-size: 11pt; break-inside: avoid; }
 .report-signoff p { margin: 0 0 1mm; }
 .report-signature-images { display: flex; align-items: center; gap: 8mm; min-height: 13mm; }

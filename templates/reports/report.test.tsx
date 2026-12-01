@@ -74,3 +74,15 @@ describe("paper report layouts", () => {
     }
   });
 });
+
+describe("witnessed by and logo", () => {
+  it("prints Witnessed by only when filled, and a stand-in logo when none is uploaded", () => {
+    const doc = previewDocument("UT");
+    const empty = renderToStaticMarkup(<ReportTemplate method="UT" document={{ ...doc, readings: { ...doc.readings, witnessed_by: "" } }} />);
+    expect(empty).not.toContain("Witnessed by");
+    const filled = renderToStaticMarkup(<ReportTemplate method="UT" document={{ ...doc, readings: { ...doc.readings, witnessed_by: "Sample Inspector" } }} />);
+    expect(filled).toContain("Witnessed by: <strong>Sample Inspector</strong>");
+    const noLogo = renderToStaticMarkup(<ReportTemplate method="UT" document={{ ...doc, letterhead: { ...doc.letterhead, logoUrl: undefined } }} />);
+    expect(noLogo).toContain("report-logo-mark");
+  });
+});

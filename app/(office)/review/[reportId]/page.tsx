@@ -58,6 +58,7 @@ import {
 import { generateInvoiceFromReport } from "../../invoices/actions";
 import { PrintButton } from "@/app/(reports)/report-preview/[method]/print-button";
 import { ReportEditor } from "./report-editor";
+import { ReportFileUpload } from "./report-files";
 import "@/templates/reports/report.css";
 
 export const metadata = { title: "Technical report review – BITA" };
@@ -154,7 +155,17 @@ export default async function ReportReviewPage({
   const job = jobRes.data;
   const signatories = signatoriesRes.data ?? [];
   const approverName = approverRes.data?.full_name ?? null;
-  const attachments = attachmentsRes.data ?? [];
+  const allAttachments = attachmentsRes.data ?? [];
+  // A finished report uploaded by the office is kept apart from the photos printed in the report.
+  const attachments = allAttachments.filter((a) => a.kind !== "final_report");
+  const finalFile = [...allAttachments].reverse().find((a) => a.kind === "final_report") ?? null;
+  const finalFileName = finalFile ? (finalFile.storage_path.split("/").pop() ?? "").replace(/^\d+-/, "") : "";
+  const finalFileUrls = finalFile
+    ? await Promise.all([
+        supabase.storage.from("documents").createSignedUrl(finalFile.storage_path, 3600),
+        supabase.storage.from("documents").createSignedUrl(finalFile.storage_path, 3600, { download: finalFileName }),
+      ])
+    : null;
   const activeInvoiceLink = activeInvoiceMap.get(report.id) ?? null;
   const isInvoicePending = isReportInvoicePending(report, activeInvoiceMap);
 
@@ -592,6 +603,56 @@ export default async function ReportReviewPage({
               lookups={reportLookups}
             />
           </>
+        )}
+
+        {/* Files uploaded by the office: a finished report made outside the app, and supporting files */}
+        {canBill && (
+          <Card className="space-y-5">
+            <SectionTitle>Upload report files</SectionTitle>
+            {!report.job_id ? (
+              <p className="text-[15px] text-ink-3">Link this report to a job first, then you can upload files.</p>
+            ) : (
+              <>
+                {finalFile && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-surface-2 p-3">
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-semibold uppercase text-ink-3">Finished report on file</p>
+                      <p className="truncate text-[15px] font-medium text-ink">{finalFileName}</p>
+                      <p className="text-[13px] text-ink-3">Uploaded {shortDate(finalFile.uploaded_at)}</p>
+                    </div>
+                    <div className="flex gap-3 text-[14px] font-medium">
+                      {finalFileUrls?.[0].data?.signedUrl && (
+                        <a href={finalFileUrls[0].data.signedUrl} target="_blank" rel="noreferrer" className="text-ink underline">
+                          Open
+                        </a>
+                      )}
+                      {finalFileUrls?.[1].data?.signedUrl && (
+                        <a href={finalFileUrls[1].data.signedUrl} className="text-ink underline">
+                          Download
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                )}
+                <div className="grid gap-5 md:grid-cols-2">
+                  <ReportFileUpload
+                    reportId={report.id}
+                    jobId={report.job_id}
+                    purpose="final"
+                    label={finalFile ? "Replace finished report" : "Upload a finished report (made outside the app)"}
+                    multiple={false}
+                  />
+                  <ReportFileUpload
+                    reportId={report.id}
+                    jobId={report.job_id}
+                    purpose="supporting"
+                    label="Add photos, drawings or documents"
+                    multiple
+                  />
+                </div>
+              </>
+            )}
+          </Card>
         )}
 
         {/* Photos & Attachments Selection */}

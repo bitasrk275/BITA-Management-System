@@ -13,12 +13,17 @@ import {
 
 type Supabase = SupabaseClient<Database>;
 
-export type TechnicianLookup = {
-  name: string;
+export type CertificateOption = {
   qualification: string;
   certificate_no: string;
   issued_on: string;
   valid_until: string;
+};
+
+export type TechnicianLookup = CertificateOption & {
+  name: string;
+  /** Every certificate this person holds for the report's method, longest valid first. */
+  certificates?: CertificateOption[];
 };
 
 export type EquipmentLookup = {
@@ -54,14 +59,28 @@ export function pickQualification(quals: readonly QualificationRow[], method: st
   return [...forMethod].sort((a, b) => (b.valid_until ?? "").localeCompare(a.valid_until ?? ""))[0]!;
 }
 
+function certificateOption(q: QualificationRow): CertificateOption {
+  return {
+    qualification: formatQualification(q),
+    certificate_no: q.certificate_no ?? "",
+    issued_on: q.issued_on ?? "",
+    valid_until: q.valid_until ?? "",
+  };
+}
+
 export function technicianLookup(name: string, quals: readonly QualificationRow[], method: string): TechnicianLookup {
   const q = pickQualification(quals, method);
+  const certificates = quals
+    .filter((x) => x.method === method)
+    .sort((a, b) => (b.valid_until ?? "").localeCompare(a.valid_until ?? ""))
+    .map(certificateOption);
   return {
     name,
     qualification: q ? formatQualification(q) : "",
     certificate_no: q?.certificate_no ?? "",
     issued_on: q?.issued_on ?? "",
     valid_until: q?.valid_until ?? "",
+    certificates,
   };
 }
 
@@ -185,7 +204,10 @@ export async function buildJobReportPrefill(
     const person = a.people as unknown as { full_name: string; qualifications: QualificationRow[] } | null;
     if (person && !seen.has(person.full_name)) {
       seen.add(person.full_name);
-      technicians.push(technicianLookup(person.full_name, person.qualifications ?? [], method));
+      // Only the chosen certificate goes into the report row, not the full list.
+      const { certificates: _all, ...row } = technicianLookup(person.full_name, person.qualifications ?? [], method);
+      void _all;
+      technicians.push(row);
     }
     for (const ae of (a.assignment_equipment ?? []) as unknown as { equipment: Parameters<typeof equipmentLookup>[0] | null }[]) {
       if (ae.equipment) equipment.push(equipmentLookup(ae.equipment));

@@ -102,6 +102,8 @@ export default async function ManagementHome() {
       .from("attachments")
       .select("id, kind, job_id, uploaded_at, people(full_name), jobs(job_no, customers(name))")
       .gte("uploaded_at", new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString())
+      // Office uploads to a report carry report_id; phone uploads from site do not.
+      .is("report_id", null)
       .order("uploaded_at", { ascending: false }),
   ]);
 

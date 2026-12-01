@@ -510,3 +510,49 @@ export async function fillReportFromJob(reportId: string) {
   revalidateReportPaths(reportId, report.job_id);
   redirect(`${path}?saved=filled`);
 }
+
+// Files the office uploads for a report. The browser uploads each file straight to storage
+// (no server size limit); this records them against the report.
+//  - "final": a finished report made outside the app (PDF, Word or image). Kept separately,
+//    never printed inside the generated report.
+//  - "supporting": photos, drawings and documents that belong with the report.
+export async function addReportFiles(
+  reportId: string,
+  purpose: "final" | "supporting",
+  files: { path: string; name: string; contentType: string }[],
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!validUuid(reportId)) return { ok: false, error: "Invalid report." };
+  const { supabase, person } = await requireStaff();
+  if (!person?.roles.some((r) => r === "management" || r === "office")) {
+    return { ok: false, error: "Only management or office can add report files." };
+  }
+  const { data: report } = await supabase.from("reports").select("id, job_id").eq("id", reportId).maybeSingle();
+  if (!report) return { ok: false, error: "Report not found." };
+  if (!report.job_id) return { ok: false, error: "Link this report to a job first, then add files." };
+  if (files.length === 0) return { ok: false, error: "Choose a file." };
+
+  const prefix = `jobs/${report.job_id}/`;
+  const rows = [];
+  for (const f of files) {
+    if (!f.path.startsWith(prefix) || f.path.includes("..")) {
+      return { ok: false, error: "File was not uploaded to this report's job." };
+    }
+    const isImage = /^image\//.test(f.contentType) || /\.(jpe?g|png|webp|heic|heif|gif)$/i.test(f.name);
+    rows.push({
+      job_id: report.job_id,
+      report_id: report.id,
+      kind: purpose === "final" ? "final_report" : isImage ? "site_photo" : "supporting_document",
+      storage_path: f.path,
+      caption: purpose === "final" ? `Finished report: ${f.name}` : f.name,
+      uploaded_by: person.id,
+      include_in_report: purpose !== "final",
+    });
+  }
+
+  const { error } = await supabase.from("attachments").insert(rows);
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath(`/review/${reportId}`);
+  revalidatePath(`/jobs/${report.job_id}`);
+  return { ok: true };
+}

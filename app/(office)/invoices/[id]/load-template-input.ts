@@ -85,7 +85,7 @@ export async function loadInvoiceTemplateInput(
   const [invoiceRes, linesRes, profile] = await Promise.all([
     invoicesTable(supabase)
       .select(
-        "*, jobs(id, job_no, po_number, po_date, scope, status, customer_id, quotation_id, customers(id, name, code, gstin, billing_address, payment_terms_days)), reports!invoices_report_id_fkey(id, report_no, method, status), quotations(id, ref_no, status)",
+        "*, jobs(id, job_no, po_number, po_date, scope, status, customer_id, quotation_id, customers(id, name, code, gstin, billing_address, payment_terms_days)), reports!invoices_report_id_fkey(id, report_no, method, status), invoice_reports(reports(id, report_no)), quotations(id, ref_no, status)",
       )
       .eq("id", invoiceId)
       .maybeSingle() as Promise<{ data: InvoiceWithRelations | null }>,
@@ -105,6 +105,14 @@ export async function loadInvoiceTemplateInput(
   const report = invoice.reports;
   const quotation = invoice.quotations;
 
+  // Same report numbers as the invoice page: every linked report, else the single report.
+  const linked = new Map<string, string>();
+  for (const ir of ((invoice as unknown as { invoice_reports?: Array<{ reports: { id: string; report_no: string } | null }> }).invoice_reports ?? [])) {
+    if (ir.reports) linked.set(ir.reports.id, ir.reports.report_no);
+  }
+  if (report && linked.size > 0) linked.set(report.id, report.report_no);
+  const combinedReportNos = linked.size > 0 ? Array.from(linked.values()).join(", ") : report?.report_no ?? null;
+
   const rawNo = invoice.invoice_no ?? invoice.number ?? `DRAFT-${invoice.id.slice(0, 8)}`;
   const filenameBase = rawNo.replace(/[^a-zA-Z0-9_-]/g, "_");
 
@@ -115,7 +123,7 @@ export async function loadInvoiceTemplateInput(
     invoiceDate: invoice.invoice_date,
     dueDate: invoice.due_date,
     jobNo: job?.job_no,
-    reportNo: report?.report_no,
+    reportNo: combinedReportNos,
     quotationRef: quotation?.ref_no,
     poNumber: invoice.customer_po_number ?? job?.po_number,
     poDate: job?.po_date,
