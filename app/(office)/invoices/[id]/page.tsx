@@ -60,6 +60,7 @@ import {
 } from "../db";
 import { InvoiceDraftEditor } from "./invoice-draft-editor";
 import { InvoicePaper } from "@/components/invoice-paper";
+import { SignedPdfUpload } from "./signed-pdf-upload";
 import { loadBitaInvoiceProfile } from "./load-template-input";
 
 export const metadata = { title: "Invoice – BITA" };
@@ -252,6 +253,15 @@ export default async function InvoiceDetailPage({
     .reduce((sum, cn) => sum + (Number(cn.total) || 0), 0);
   const totalSettled = totalPaid + totalTds + totalCredited;
   const remainingBalance = Number(invoice.balance) || 0;
+  // Signed copy uploaded after BITA signs the downloaded invoice in Adobe.
+  const signedPath = invoice.pdf_path ?? null;
+  const signedName = signedPath ? (signedPath.split("/").pop() ?? "").replace(/^\d+-/, "") : "";
+  const signedUrls = signedPath
+    ? await Promise.all([
+        supabase.storage.from("documents").createSignedUrl(signedPath, 3600),
+        supabase.storage.from("documents").createSignedUrl(signedPath, 3600, { download: signedName }),
+      ])
+    : null;
   // Taxable value not yet covered by issued credit notes (a full credit cancels the invoice).
   const creditableTaxable = Math.max(
     0,
@@ -438,6 +448,44 @@ export default async function InvoiceDetailPage({
                 </form>
               )}
             </div>
+          </Card>
+        )}
+
+        {isIssued && (
+          <Card className="space-y-4">
+            <SectionTitle>Digitally signed invoice</SectionTitle>
+            {signedPath ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-ok/30 bg-ok/5 p-3">
+                <div className="min-w-0">
+                  <p className="text-[13px] font-semibold uppercase text-ok">Signed copy on file</p>
+                  <p className="truncate text-[15px] font-medium text-ink">{signedName}</p>
+                </div>
+                <div className="flex gap-3 text-[14px] font-medium">
+                  {signedUrls?.[0].data?.signedUrl && (
+                    <a href={signedUrls[0].data.signedUrl} target="_blank" rel="noreferrer" className="text-ink underline">
+                      Open
+                    </a>
+                  )}
+                  {signedUrls?.[1].data?.signedUrl && (
+                    <a href={signedUrls[1].data.signedUrl} className="text-ink underline">
+                      Download
+                    </a>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <ol className="list-decimal space-y-1 pl-5 text-[14px] text-ink-2">
+                <li>
+                  <a href={`/invoices/${invoice.id}/pdf`} className="font-medium text-ink underline">
+                    Download the PDF
+                  </a>{" "}
+                  (the signature box is left empty).
+                </li>
+                <li>Sign it digitally in Adobe.</li>
+                <li>Upload the signed file below. It is kept with this invoice.</li>
+              </ol>
+            )}
+            <SignedPdfUpload invoiceId={invoice.id} replacing={Boolean(signedPath)} />
           </Card>
         )}
 
