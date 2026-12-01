@@ -514,7 +514,10 @@ export function AppShell({
 function Org({ subtitle }: { subtitle: string }) {
   return (
     <div className="flex min-w-0 items-center gap-2.5">
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-sign font-sign text-[15px] font-bold tracking-[0.02em] text-white">BITA</span>
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-sign">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/brand/bita-mark-white.png" alt="BITA" className="h-6 w-6" />
+      </span>
       <div className="min-w-0 leading-tight">
         <div className="truncate font-sign text-[17px] font-bold text-ink">Bangalore Inspection</div>
         <div className="truncate text-[13px] text-ink-3">{subtitle}</div>
