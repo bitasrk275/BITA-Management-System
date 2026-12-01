@@ -1,0 +1,19 @@
+[Unit]
+Description=BITA management system (Next.js)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=bita
+Group=bita
+WorkingDirectory=/srv/bita/current
+EnvironmentFile=/srv/bita/app.env
+Environment=NODE_ENV=production
+Environment=PORT=3000
+Environment=HOSTNAME=127.0.0.1
+ExecStart=/usr/bin/npm run start -- -p 3000 -H 127.0.0.1
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

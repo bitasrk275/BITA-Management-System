@@ -4,13 +4,13 @@
  * Live endpoint smoke test suite for BITA Management System on Vercel.
  *
  * Usage:
- *   node scripts/smoke-test-live.mjs [https://bita-management-system.vercel.app]
+ *   node scripts/smoke-test-live.mjs [https://bitandt.tech]
  */
 
 import dns from "node:dns";
 dns.setDefaultResultOrder("ipv4first");
 
-const BASE_URL = (process.argv[2] || process.env.BITA_LIVE_URL || "https://bita-management-system.vercel.app").replace(/\/+$/, "");
+const BASE_URL = (process.argv[2] || process.env.BITA_LIVE_URL || "https://bitandt.tech").replace(/\/+$/, "");
 
 console.log(`\n🔍 Starting live smoke test against: ${BASE_URL}\n`);
 

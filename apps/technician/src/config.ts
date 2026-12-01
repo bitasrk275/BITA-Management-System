@@ -1,6 +1,6 @@
 // Configurable server endpoint. Defaults to Android emulator host or production URL.
 export const API_BASE_URL =
-  process.env.EXPO_PUBLIC_API_URL || "https://bita-management-system.vercel.app";
+  process.env.EXPO_PUBLIC_API_URL || "https://bitandt.tech";
 
 export const STORAGE_KEYS = {
   DEVICE_ID: "bita_device_id",

@@ -241,7 +241,7 @@ export default async function SettingsPage({
           </p>
           <p className="mt-1 text-[13px] text-ink-2">
             Your bot is now live and connected to{" "}
-            <Mono>https://bita-management-system.vercel.app/api/telegram/webhook</Mono>. Click{" "}
+            <Mono>{(process.env.APP_URL || "https://bitandt.tech").replace(/\/+$/, "")}/api/telegram/webhook</Mono>. Click{" "}
             <strong>Generate 6-Digit Link Code</strong> below and send{" "}
             <Mono>/start &lt;code&gt;</Mono> to your bot in Telegram!
           </p>
