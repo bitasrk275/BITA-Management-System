@@ -71,13 +71,21 @@ export interface RawFinanceCreditNoteRow {
 
 export interface RawFinanceExpenseRow {
   id: string;
-  job_id: string;
+  /** Empty for general expenses that are not tied to a job. */
+  job_id: string | null;
   expense_date: string;
   kind: string;
   amount: number;
 }
 
+export interface RawFinanceSalaryRow {
+  salary_month: string;
+  amount: number;
+}
+
 export interface RawFinanceDataset {
+  /** Salary paid per month; empty for users without the view_salaries permission. */
+  salaries?: RawFinanceSalaryRow[];
   invoices: RawFinanceInvoiceRow[];
   payments: RawFinancePaymentRow[];
   creditNotes: RawFinanceCreditNoteRow[];
@@ -395,6 +403,7 @@ export function computeMonthlyIncomeVsExpenses(
       credit_notes_total: 0,
       net_income: 0,
       expenses_total: 0,
+      salaries_total: 0,
       net_operating_surplus: 0,
     });
   }
@@ -441,10 +450,16 @@ export function computeMonthlyIncomeVsExpenses(
     row.expenses_total = round2(row.expenses_total + Number(exp.amount ?? 0));
   }
 
+  for (const sal of dataset.salaries ?? []) {
+    const row = monthMap.get((sal.salary_month ?? "").slice(0, 7));
+    if (!row) continue;
+    row.salaries_total = round2(row.salaries_total + Number(sal.amount ?? 0));
+  }
+
   const monthRows = months.map((m) => {
     const row = monthMap.get(m)!;
     row.net_income = round2(Math.max(0, row.gross_income - row.credit_notes_total));
-    row.net_operating_surplus = round2(row.taxable_value - row.expenses_total);
+    row.net_operating_surplus = round2(row.taxable_value - row.expenses_total - row.salaries_total);
     return row;
   });
 
@@ -461,6 +476,7 @@ export function computeMonthlyIncomeVsExpenses(
     ),
     net_income: round2(monthRows.reduce((s, r) => s + r.net_income, 0)),
     expenses_total: round2(monthRows.reduce((s, r) => s + r.expenses_total, 0)),
+    salaries_total: round2(monthRows.reduce((s, r) => s + r.salaries_total, 0)),
     net_operating_surplus: round2(
       monthRows.reduce((s, r) => s + r.net_operating_surplus, 0),
     ),
@@ -641,7 +657,7 @@ export function computeFinanceOverview(
 export async function loadFinanceDataset(
   supabase: AppSupabase,
 ): Promise<RawFinanceDataset> {
-  const [invRes, pmtRes, cnRes, expRes] = await Promise.all([
+  const [invRes, pmtRes, cnRes, expRes, salRes] = await Promise.all([
     supabase
       .from("invoices")
       .select(
@@ -663,6 +679,8 @@ export async function loadFinanceDataset(
       .select("id, job_id, expense_date, kind, amount")
       .is("deleted_at", null)
       .order("expense_date", { ascending: false }),
+    // Row Level Security returns nothing to users without the view_salaries permission.
+    supabase.from("salary_payments").select("salary_month, amount").is("deleted_at", null),
   ]);
 
   if (invRes.error) {
@@ -743,7 +761,12 @@ export async function loadFinanceDataset(
     amount: Number(e.amount ?? 0),
   }));
 
-  return { invoices, payments, creditNotes, expenses };
+  // Salaries are optional: a missing table or no permission must not break Finance.
+  const salaries: RawFinanceSalaryRow[] = salRes.error
+    ? []
+    : (salRes.data ?? []).map((r) => ({ salary_month: r.salary_month, amount: Number(r.amount) || 0 }));
+
+  return { invoices, payments, creditNotes, expenses, salaries };
 }
 
 export async function getFinanceOverview(

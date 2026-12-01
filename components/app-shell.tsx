@@ -27,6 +27,7 @@ const ICONS = {
   reports: "M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 15.5h5",
   money: "M3.5 6.5h17v11h-17zM12 9.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5zM6.5 9.5v5M17.5 9.5v5",
   records: "M4 5h6v14H4zM10 5h6v14h-6zM16 6l4 1-3 13-4-1",
+  expenses: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3",
   search: "M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.35-4.35",
 } as const;
 
@@ -67,11 +68,17 @@ function sectionsFor(roles: readonly string[], c: NavCounts): Section[] {
         icon: "money",
         items: [
           { href: "/invoices", label: "Invoices & payments" },
-          ...(management ? [{ href: "/finance", label: "Finance" }] : []),
+          ...(management
+            ? [
+                { href: "/finance", label: "Finance" },
+                { href: "/salaries", label: "Salaries" },
+              ]
+            : []),
           { href: "/invoices/export", label: "CA GST files" },
           { href: "/price-list", label: "Price list" },
         ],
       },
+      { key: "expenses", label: "Expenses", icon: "expenses", items: [{ href: "/expenses", label: "Expenses" }] },
       {
         key: "records",
         label: "Records",
@@ -471,7 +478,7 @@ export function AppShell({
         <div className="mx-auto w-full max-w-[1200px]">{children}</div>
       </main>
 
-      {/* Phone: the five places, at thumb height. */}
+      {/* Phone: the top-level places at thumb height (fits 6 items cleanly at 375 px). */}
       <nav
         aria-label="Main"
         className="fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
@@ -486,16 +493,16 @@ export function AppShell({
               href={s.items[0]!.href}
               onClick={() => select(s.items[0]!.href)}
               aria-current={open ? "page" : undefined}
-              className={`relative flex min-h-16 flex-col items-center justify-center gap-1 font-sign text-[14px] font-bold ${open ? "text-sign" : "text-ink-2"}`}
+              className={`relative flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 px-0.5 font-sign text-[12px] font-bold leading-none ${open ? "text-sign" : "text-ink-2"}`}
             >
-              {open && <span aria-hidden className="absolute inset-x-3 top-0 h-[3px] rounded-b bg-sign" />}
+              {open && <span aria-hidden className="absolute inset-x-2 top-0 h-[3px] rounded-b bg-sign" />}
               <span className="relative">
-                <Icon name={s.icon} className="h-6 w-6" />
+                <Icon name={s.icon} className="h-5 w-5" />
                 {!!n && (
-                  <span className="absolute -right-3.5 -top-2 min-w-6 rounded bg-sign px-1 text-center text-[13px] leading-6 text-white">{n}</span>
+                  <span className="absolute -right-2.5 -top-1.5 min-w-5 rounded bg-sign px-1 text-center text-[11px] leading-5 text-white">{n}</span>
                 )}
               </span>
-              {s.label}
+              <span className="max-w-full truncate">{s.label}</span>
             </Link>
           );
         })}

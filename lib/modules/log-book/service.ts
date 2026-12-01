@@ -136,6 +136,8 @@ export async function listLogBookOverview(
       person:people!job_expenses_person_id_fkey(id, full_name)
     `)
     .is("deleted_at", null)
+    // The log book covers job expenses only; general office expenses live on the Expenses page.
+    .not("job_id", "is", null)
     .order("expense_date", { ascending: false })
     .order("created_at", { ascending: false });
 

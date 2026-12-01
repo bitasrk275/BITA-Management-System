@@ -27,7 +27,7 @@ describe("Log book schema & expense calculations (Task A4)", () => {
     });
   });
 
-  it("validates and normalizes job expense input", () => {
+  it("validates and normalizes job and general expense inputs", () => {
     const parsed = parseJobExpenseInput({
       job_id: sampleJobId,
       log_book_id: sampleEntryId,
@@ -47,9 +47,27 @@ describe("Log book schema & expense calculations (Task A4)", () => {
       amount: 425.5,
       note: "Cab to Peenya Stage II",
     });
+
+    const general = parseJobExpenseInput({
+      job_id: "",
+      expense_date: "2026-12-01",
+      kind: "rent",
+      amount: "18000",
+      note: "Office rent",
+    });
+
+    expect(general).toEqual({
+      job_id: null,
+      log_book_id: null,
+      person_id: null,
+      expense_date: "2026-12-01",
+      kind: "rent",
+      amount: 18000,
+      note: "Office rent",
+    });
   });
 
-  it("rejects invalid job_id, negative amount, or unsupported kind", () => {
+  it("rejects invalid job_id, zero/negative amount, or unsupported kind", () => {
     expect(() =>
       parseJobExpenseInput({
         job_id: "not-a-uuid",
@@ -64,7 +82,15 @@ describe("Log book schema & expense calculations (Task A4)", () => {
         kind: "travel",
         amount: -10,
       })
-    ).toThrow(/non-negative/i);
+    ).toThrow(/more than zero/i);
+
+    expect(() =>
+      parseJobExpenseInput({
+        job_id: sampleJobId,
+        kind: "travel",
+        amount: 0,
+      })
+    ).toThrow(/more than zero/i);
 
     expect(() =>
       parseJobExpenseInput({
@@ -72,7 +98,7 @@ describe("Log book schema & expense calculations (Task A4)", () => {
         kind: "flights",
         amount: 100,
       })
-    ).toThrow(/valid expense kind/i);
+    ).toThrow(/valid expense type/i);
   });
 
   it("computes per-job, per-kind, and monthly expense totals accurately", () => {
