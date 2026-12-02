@@ -12,6 +12,8 @@ export type ReportApproval = { approved: false } | {
   approvedAt: string;
   signatoryName: string;
   signatoryQualification?: string;
+  /** Small line under the name, e.g. "(ASNT- UT Level II – BITSA/UT/0677/16 valid upto 27.07.2031)". */
+  signatoryCertificate?: string;
   signatureUrl?: string;
   sealUrl?: string;
 };

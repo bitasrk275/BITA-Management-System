@@ -277,6 +277,7 @@ export async function approveReportRecord(
     approvedAt,
     signatoryId: chosenSignatory,
     approvedBy: actor.id,
+    method: report.method,
   });
 
   if (assets.approval.approved) {
@@ -570,6 +571,7 @@ export async function generateReportPdfDownload(
     approvedAt: report.approved_at,
     signatoryId: report.signatory_id,
     approvedBy: report.approved_by,
+    method: report.method,
   });
 
   const pdfBytes = generateReportPdfBytes({
@@ -652,6 +654,7 @@ export async function generateReportDocxDownload(
     approvedAt: report.approved_at,
     signatoryId: report.signatory_id,
     approvedBy: report.approved_by,
+    method: report.method,
   });
 
   const doc: ReportDocument = {

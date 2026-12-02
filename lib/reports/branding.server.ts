@@ -91,11 +91,12 @@ export async function loadReportLetterhead(
           : DEFAULT_DEV_LETTERHEAD.addressLines;
 
       const contactLines: string[] = [];
+      // Same wording as BITA's own report letterhead.
       if (typeof v.phone === "string" && v.phone.trim()) {
-        contactLines.push(`Tel: ${v.phone.trim()}`);
+        contactLines.push(`Phone : ${v.phone.trim()}`);
       }
       if (typeof v.email === "string" && v.email.trim()) {
-        contactLines.push(`Email: ${v.email.trim()}`);
+        contactLines.push(`Email Id : ${v.email.trim()}`);
       }
 
       const logoPath =
@@ -180,6 +181,8 @@ export async function loadReportApprovalAssets(
     approvedAt: string | null;
     signatoryId: string | null;
     approvedBy: string | null;
+    /** Report method, so the signatory's certificate for that method is printed. */
+    method?: string;
   },
 ): Promise<{ letterhead: ReportLetterhead; approval: ReportApproval }> {
   const { letterhead, sealPath, defaultSignatoryId } =
@@ -225,6 +228,12 @@ export async function loadReportApprovalAssets(
     }
   }
 
+  const signatoryPersonId = targetPersonId ?? defaultSignatoryId ?? null;
+  const certLines = signatoryPersonId
+    ? await loadSignatoryCertificateLines(supabase, signatoryPersonId, params.method)
+    : null;
+  if (certLines?.levelLine) signatoryQualification = certLines.levelLine;
+
   const [realSigUrl, realSealUrl] = await Promise.all([
     downloadBrandingImageDataUrl(supabase, signaturePath),
     downloadBrandingImageDataUrl(supabase, sealPath ?? "seal.png"),
@@ -237,8 +246,69 @@ export async function loadReportApprovalAssets(
       approvedAt: params.approvedAt,
       signatoryName,
       ...(signatoryQualification ? { signatoryQualification } : {}),
+      ...(certLines?.certificateLine ? { signatoryCertificate: certLines.certificateLine } : {}),
       ...(realSigUrl ? { signatureUrl: realSigUrl } : {}),
       ...(realSealUrl ? { sealUrl: realSealUrl } : {}),
     },
   };
+}
+
+type QualRow = {
+  method: string;
+  level: string | null;
+  scheme: string | null;
+  certifying_body: string | null;
+  certificate_no: string | null;
+  valid_until: string | null;
+};
+
+const METHOD_SHORT: Record<string, string> = { DPT: "PT", MPT: "MT" };
+const shortMethod = (m: string) => METHOD_SHORT[m] ?? m;
+const dotDate = (iso: string | null) =>
+  iso && /^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso.slice(8)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : "";
+
+/**
+ * The two lines BITA prints under the signatory's name, built from their qualifications:
+ * "Level II- PT, MT, UT & VT." and "(ASNT- UT Level II – <cert no> valid upto dd.mm.yyyy)".
+ */
+async function loadSignatoryCertificateLines(
+  supabase: SupabaseClientType,
+  personId: string,
+  method?: string,
+): Promise<{ levelLine?: string; certificateLine?: string } | null> {
+  // Optional extra lines: never let a lookup problem block approval.
+  let quals: QualRow[] | null = null;
+  try {
+    const res = await supabase
+      .from("qualifications")
+      .select("method, level, scheme, certifying_body, certificate_no, valid_until")
+      .eq("person_id", personId);
+    quals = res.data;
+  } catch {
+    return null;
+  }
+  if (!quals || quals.length === 0) return null;
+
+  const order = ["DPT", "MPT", "RT", "UT", "VT"];
+  const methods = [...new Set(quals.map((q) => q.method as string))].sort(
+    (a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99),
+  );
+  const names = methods.map(shortMethod);
+  const level = quals.find((q) => q.level?.trim())?.level?.trim();
+  const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} & ${names[names.length - 1]}` : names[0];
+  const levelLine = level && list ? `${level}- ${list}.` : undefined;
+
+  const forMethod = quals.filter((q) => !method || q.method === method);
+  const pick = [...(forMethod.length ? forMethod : quals)].sort((a, b) =>
+    (b.valid_until ?? "").localeCompare(a.valid_until ?? ""),
+  )[0];
+  let certificateLine: string | undefined;
+  if (pick?.certificate_no) {
+    const body = (pick.certifying_body || pick.scheme || "").trim();
+    const valid = dotDate(pick.valid_until);
+    certificateLine = `(${[body ? `${body}-` : "", shortMethod(pick.method as string), pick.level ?? ""]
+      .filter(Boolean)
+      .join(" ")} – ${pick.certificate_no}${valid ? ` valid upto ${valid}` : ""})`;
+  }
+  return { levelLine, certificateLine };
 }

@@ -129,7 +129,7 @@ export default async function ReportReviewPage({
         .maybeSingle(),
       supabase
         .from("people")
-        .select("id, full_name, position")
+        .select("id, full_name, position, signature_path")
         .eq("active", true)
         .contains("roles", ["reviewer"])
         .order("full_name"),
@@ -229,6 +229,7 @@ export default async function ReportReviewPage({
     approvedAt: report.approved_at,
     signatoryId: report.signatory_id,
     approvedBy: report.approved_by,
+    method: report.method,
   });
 
   const paperDoc: ReportDocument = {
@@ -434,12 +435,17 @@ export default async function ReportReviewPage({
                 <Field label="Signatory on report">
                   <Select
                     name="signatory_id"
-                    defaultValue={report.signatory_id ?? person.id}
+                    defaultValue={
+                      report.signatory_id ??
+                      signatories.find((s) => s.signature_path)?.id ??
+                      person.id
+                    }
                   >
                     {signatories.map((sig) => (
                       <option key={sig.id} value={sig.id}>
                         {sig.full_name}
                         {sig.position ? ` (${sig.position})` : ""}
+                        {sig.signature_path ? "" : " — no signature uploaded"}
                       </option>
                     ))}
                     {!signatories.some((s) => s.id === person.id) && (

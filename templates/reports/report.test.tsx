@@ -51,7 +51,7 @@ describe("paper report layouts", () => {
     const document = previewDocument("MPT");
     document.approval = { approved: true, approvedAt: "2026-11-06T08:00:00Z", signatoryName: "FAKE TEST Reviewer", signatureUrl: "https://example.test/fake-signature.png", sealUrl: "https://example.test/fake-seal.png" };
     const html = renderToStaticMarkup(<MTReport document={document} />);
-    expect(html).toContain("Approved signature and seal"); expect(html).toContain("FAKE TEST Reviewer");
+    expect(html).toContain("Approved signature"); expect(html).toContain("FAKE TEST Reviewer");
     expect(html).toContain("fake-signature.png"); expect(html).toContain("fake-seal.png");
     expect(html).not.toContain("DRAFT");
   });

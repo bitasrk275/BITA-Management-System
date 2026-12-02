@@ -164,19 +164,24 @@ export function ReportTemplate({ method: input, document }: { method: ReportMeth
             {item.result && String(item.result).trim() ? (
               <div style={{ marginTop: "8px", fontWeight: 600 }}>{String(item.result).trim()}</div>
             ) : null}
+            {/* BITA stamps the seal inside the remarks box of the last item (approved reports only). */}
+            {index === items.length - 1 && document.approval.approved === true && document.approval.sealUrl ? (
+              <PrintImage src={document.approval.sealUrl} alt="Company seal" className="report-seal" />
+            ) : null}
+            {index === items.length - 1 && method === "MPT" ? (
+              <p className="report-residual">(Residual magnetic field checked and found within ± 2 Gauss)</p>
+            ) : null}
           </td>
         </tr>)}
       </tbody>
     </table>
     {r.witnessed_by && String(r.witnessed_by).trim() ? <p className="report-witness">Witnessed by: <strong>{String(r.witnessed_by).trim()}</strong></p> : null}
-    {document.approval.approved === true && <section className="report-signoff" aria-label="Approved signature and seal">
+    {document.approval.approved === true && <section className="report-signoff" aria-label="Approved signature">
       <p>For {document.letterhead.name}</p>
-      <div className="report-signature-images">
-        {document.approval.signatureUrl && <PrintImage src={document.approval.signatureUrl} alt="Approved signatory signature" className="report-signature" />}
-        {document.approval.sealUrl && <PrintImage src={document.approval.sealUrl} alt="Approved company seal" className="report-seal" />}
-      </div>
-      <strong>{document.approval.signatoryName}</strong>
+      {document.approval.signatureUrl && <PrintImage src={document.approval.signatureUrl} alt="Approved signatory signature" className="report-signature" />}
+      <p>{document.approval.signatoryName}</p>
       {document.approval.signatoryQualification && <p>{document.approval.signatoryQualification}</p>}
+      {document.approval.signatoryCertificate && <p className="report-signoff-cert">{document.approval.signatoryCertificate}</p>}
     </section>}
     {document.footerNotes?.length ? <footer className="report-footer">{document.footerNotes.map((note, index) => <p key={index}>{note}</p>)}</footer> : null}
   </article>;
