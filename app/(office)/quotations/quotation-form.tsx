@@ -20,6 +20,11 @@ type DraftItemRow = {
   section: string;
 };
 
+// Price list units are stored either as "visit" or as "per visit"; never print "per per visit".
+function basisFromUnit(unit: string): string {
+  return /^per\s/i.test(unit.trim()) ? unit.trim() : `per ${unit.trim()}`;
+}
+
 export function QuotationForm({
   action,
   quotation,
@@ -196,7 +201,7 @@ export function QuotationForm({
                       updateRow(idx, {
                         description: pi.description ? `${pi.name} – ${pi.description}` : pi.name,
                         rate: String(pi.default_rate ?? ""),
-                        basis: pi.unit ? `per ${pi.unit}` : row.basis,
+                        basis: pi.unit ? basisFromUnit(pi.unit) : row.basis,
                       });
                     }}
                   >
@@ -204,7 +209,7 @@ export function QuotationForm({
                     {priceItems.map((pi) => (
                       <option key={pi.id} value={pi.id}>
                         {pi.name} · {formatINR(pi.default_rate)}
-                        {pi.unit ? ` per ${pi.unit}` : ""}
+                        {pi.unit ? ` ${basisFromUnit(pi.unit)}` : ""}
                       </option>
                     ))}
                   </Select>

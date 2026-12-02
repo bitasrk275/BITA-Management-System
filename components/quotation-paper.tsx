@@ -24,7 +24,9 @@ const rs = (n: number) => `Rs. ${Number.isInteger(n) ? n : n.toFixed(2)}/-`;
 
 /** "Rs. 2000/- per shaft OR Rs. 8500/- basic service charge, whichever is higher" */
 export function chargeText(it: QuotationPaperData["items"][number]): string {
-  const main = it.rate !== null ? [rs(it.rate), it.basis?.trim()].filter(Boolean).join(" ") : it.basis?.trim() ?? "";
+  // Older items may have been saved as "per per visit".
+  const basis = it.basis?.trim().replace(/^per\s+per\s+/i, "per ");
+  const main = it.rate !== null ? [rs(it.rate), basis].filter(Boolean).join(" ") : basis ?? "";
   if (it.minimum_charge) {
     return main
       ? `${main} OR ${rs(it.minimum_charge)} basic service charge, whichever is higher`
