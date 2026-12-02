@@ -72,6 +72,7 @@ export async function loadReportPaper(
     approvedAt: report.approved_at,
     signatoryId: report.signatory_id,
     approvedBy: report.approved_by,
+    method: report.method,
   });
 
   return {

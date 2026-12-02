@@ -15,6 +15,7 @@ import { colors, spacing, typography } from "../theme";
 import { Card } from "../components/Card";
 import { Button } from "../components/Button";
 import { Status } from "../components/StatusDot";
+import { DateField, formatDisplayDate } from "../components/DateField";
 import { fetchLeaveData, submitLeaveRequest, ApiError } from "../api";
 import type { LeaveRequestItem } from "../types";
 
@@ -49,7 +50,7 @@ export function LeaveScreen({
 
   async function handleSubmitLeave() {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate.trim()) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate.trim())) {
-      Alert.alert("Invalid date", "Please enter dates in YYYY-MM-DD format.");
+      Alert.alert("Invalid date", "Please choose both dates.");
       return;
     }
     if (endDate.trim() < startDate.trim()) {
@@ -149,23 +150,8 @@ export function LeaveScreen({
             </TouchableOpacity>
           </View>
 
-          <Text style={styles.fieldLabel}>From date (YYYY-MM-DD)</Text>
-          <TextInput
-            style={styles.input}
-            value={startDate}
-            onChangeText={setStartDate}
-            placeholder="2026-11-21"
-            placeholderTextColor={colors.ink3}
-          />
-
-          <Text style={styles.fieldLabel}>To date (YYYY-MM-DD)</Text>
-          <TextInput
-            style={styles.input}
-            value={endDate}
-            onChangeText={setEndDate}
-            placeholder="2026-11-21"
-            placeholderTextColor={colors.ink3}
-          />
+          <DateField label="From date" value={startDate} onChange={setStartDate} />
+          <DateField label="To date" value={endDate} onChange={setEndDate} />
 
           <Text style={styles.fieldLabel}>Reason</Text>
           <TextInput
@@ -195,8 +181,8 @@ export function LeaveScreen({
             requests.map((r) => {
               const range =
                 r.startDate === r.endDate
-                  ? r.startDate
-                  : `${r.startDate} to ${r.endDate}`;
+                  ? formatDisplayDate(r.startDate)
+                  : `${formatDisplayDate(r.startDate)} to ${formatDisplayDate(r.endDate)}`;
               const tone =
                 r.status === "approved"
                   ? "ok"

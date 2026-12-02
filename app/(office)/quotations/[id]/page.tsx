@@ -464,6 +464,7 @@ export default async function QuotationPage({
                   <details>
                     <summary className="cursor-pointer">
                       <Mono>#{it.position}</Mono> <span className="text-[15px] font-medium">{it.description}</span>
+                      {it.section ? <span className="ml-2 text-[13px] text-ink-3">· {it.section}</span> : null}
                       <div className="mt-0.5 text-[13px] text-ink-2">
                         <Mono>{formatINR(it.rate)}</Mono> {it.basis ? <span>({it.basis})</span> : null}
                         {it.minimum_charge ? ` · Minimum charge: ${formatINR(it.minimum_charge)}` : ""}

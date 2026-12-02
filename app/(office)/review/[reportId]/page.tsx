@@ -56,12 +56,23 @@ import {
   updateReportContent,
 } from "../actions";
 import { generateInvoiceFromReport } from "../../invoices/actions";
-import { PrintButton } from "@/app/(reports)/report-preview/[method]/print-button";
 import { ReportEditor } from "./report-editor";
 import { ReportFileUpload } from "./report-files";
 import "@/templates/reports/report.css";
 
 export const metadata = { title: "Technical report review – BITA" };
+
+// "items.0.quantity" -> "Item 1: Quantity", so the reviewer knows what to fill before approving.
+function missingLabel(path: string, fields: readonly { key: string; label: string }[]): string {
+  const [groupKey, index, fieldKey] = path.split(".");
+  const group = REPEATING_GROUPS.find((g) => g.key === groupKey);
+  if (group && index !== undefined && fieldKey) {
+    const label = group.fields.find((f) => f.key === fieldKey)?.label ?? fieldKey;
+    return `${groupKey === "items" ? "Item" : "Technician"} ${Number(index) + 1}: ${label}`;
+  }
+  if (group) return group.label;
+  return fields.find((f) => f.key === path)?.label ?? path;
+}
 
 function displayVal(val: unknown): string {
   if (val === null || val === undefined || String(val).trim() === "") return "—";
@@ -118,7 +129,7 @@ export default async function ReportReviewPage({
         .maybeSingle(),
       supabase
         .from("people")
-        .select("id, full_name, position")
+        .select("id, full_name, position, signature_path")
         .eq("active", true)
         .contains("roles", ["reviewer"])
         .order("full_name"),
@@ -218,6 +229,7 @@ export default async function ReportReviewPage({
     approvedAt: report.approved_at,
     signatoryId: report.signatory_id,
     approvedBy: report.approved_by,
+    method: report.method,
   });
 
   const paperDoc: ReportDocument = {
@@ -290,7 +302,10 @@ export default async function ReportReviewPage({
               >
                 {isApproved ? "Download signed PDF" : "Download PDF"}
               </ButtonLink>
-              <PrintButton />
+              {/* The review page carries the app menus and edit forms; print the report-only page instead. */}
+              <ButtonLink href={`/print/report/${report.id}?print=1`} variant="secondary" size="sm">
+                Print / Save as PDF
+              </ButtonLink>
             </>
           }
         />
@@ -420,12 +435,17 @@ export default async function ReportReviewPage({
                 <Field label="Signatory on report">
                   <Select
                     name="signatory_id"
-                    defaultValue={report.signatory_id ?? person.id}
+                    defaultValue={
+                      report.signatory_id ??
+                      signatories.find((s) => s.signature_path)?.id ??
+                      person.id
+                    }
                   >
                     {signatories.map((sig) => (
                       <option key={sig.id} value={sig.id}>
                         {sig.full_name}
                         {sig.position ? ` (${sig.position})` : ""}
+                        {sig.signature_path ? "" : " — no signature uploaded"}
                       </option>
                     ))}
                     {!signatories.some((s) => s.id === person.id) && (
@@ -461,6 +481,14 @@ export default async function ReportReviewPage({
                   {!isReviewer && (
                     <span className="text-[13px] text-bad">
                       Reviewer role required to approve.
+                    </span>
+                  )}
+                  {!readiness.ready && (
+                    <span className="text-[13px] text-bad">
+                      Cannot approve yet — fill these first:{" "}
+                      {readiness.missing.length > 0
+                        ? readiness.missing.map((m) => missingLabel(m, methodFields)).join(", ")
+                        : readiness.blockers.join(" ")}
                     </span>
                   )}
                   <Button type="submit" disabled={!readiness.ready || !isReviewer}>

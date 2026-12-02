@@ -45,13 +45,14 @@ export async function loadBitaInvoiceProfile(
     const parts = [
       `${v.bank_name.trim()}${typeof v.bank_branch === "string" && v.bank_branch.trim() ? `, ${v.bank_branch.trim()}` : ""}`,
       typeof v.bank_account_no === "string" && v.bank_account_no.trim()
-        ? `A/C No. : ${v.bank_account_no.trim()}`
+        ? `A/C No. ${v.bank_account_no.trim()}`
         : "",
       typeof v.bank_ifsc === "string" && v.bank_ifsc.trim()
-        ? `IFSC Code: ${v.bank_ifsc.trim()}`
+        ? `IFSC : ${v.bank_ifsc.trim()}`
         : "",
     ].filter(Boolean);
-    profile.bankDetailsPlaceholder = parts.join(" · ");
+    // One per line, as on BITA's own invoices.
+    profile.bankDetailsPlaceholder = parts.join("\n");
   }
   if (typeof v.terms === "string" && v.terms.trim()) {
     profile.termsPlaceholder = v.terms.trim();

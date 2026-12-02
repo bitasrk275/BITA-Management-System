@@ -17,6 +17,7 @@ type DraftItemRow = {
   basis: string;
   minimum_charge: string;
   notes: string;
+  section: string;
 };
 
 export function QuotationForm({
@@ -48,7 +49,7 @@ export function QuotationForm({
   const existingFileName = quotationFileName(quotation?.pdf_path);
 
   const [rows, setRows] = useState<DraftItemRow[]>([
-    { key: 1, description: "", rate: "", basis: "", minimum_charge: "", notes: "" },
+    { key: 1, description: "", rate: "", basis: "", minimum_charge: "", notes: "", section: "" },
   ]);
 
   const draftTotal = calculateQuotationTotal(
@@ -72,6 +73,8 @@ export function QuotationForm({
         basis: "",
         minimum_charge: "",
         notes: "",
+        // New rows stay in the same section as the row above.
+        section: prev[prev.length - 1]?.section ?? "",
       },
     ]);
   }
@@ -129,6 +132,10 @@ export function QuotationForm({
         <Input name="subject" defaultValue={quotation?.subject ?? defaults?.subject ?? ""} />
       </Field>
 
+      <Field label="Reference (optional)" hint='Printed as "Ref: …" under the subject, e.g. Our earlier Letter 025-2026 dtd. 03.07.2026'>
+        <Input name="reference" defaultValue={quotation?.reference ?? ""} />
+      </Field>
+
       <Field
         label={existingFileName ? "Replace quotation file (PDF or Word)" : "Upload quotation file (PDF or Word)"}
         hint="Upload the quotation prepared by BITA (.pdf, .doc or .docx, max 6 MB)"
@@ -160,6 +167,11 @@ export function QuotationForm({
             Enter the quoted items and rates so the GST invoice can be filled from them after the report is approved.
           </p>
 
+          <datalist id="quotation-section-options">
+            <option value="Forged Shafts" />
+            <option value="Copper Short Circuiting Rings (SCR)" />
+            <option value="Common Charges" />
+          </datalist>
           {rows.map((row, idx) => (
             <div key={row.key} className="space-y-3 rounded-md border border-line-2 bg-surface-2 p-3">
               <div className="flex items-center justify-between">
@@ -198,6 +210,17 @@ export function QuotationForm({
                   </Select>
                 </Field>
               )}
+              <Field
+                label="Section heading (optional)"
+                hint="Items with the same heading print together, e.g. Forged Shafts, Copper Short Circuiting Rings, Common Charges"
+              >
+                <Input
+                  name="item_section"
+                  list="quotation-section-options"
+                  value={row.section}
+                  onChange={(e) => updateRow(idx, { section: e.target.value })}
+                />
+              </Field>
               <Field label="Component / scope description">
                 <Input
                   name="item_description"

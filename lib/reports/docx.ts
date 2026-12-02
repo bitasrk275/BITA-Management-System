@@ -131,6 +131,7 @@ export type ReportDocxSpec = {
     forLine: string;
     signatoryName: string;
     signatoryQualification?: string;
+    signatoryCertificate?: string;
     approvedAt: string;
     signatureUrl?: string;
     sealUrl?: string;
@@ -403,6 +404,7 @@ export function buildReportDocxSpec(
             forLine: `For ${document.letterhead.name}`,
             signatoryName: document.approval.signatoryName,
             signatoryQualification: document.approval.signatoryQualification,
+            signatoryCertificate: document.approval.signatoryCertificate,
             approvedAt: document.approval.approvedAt,
             signatureUrl: document.approval.signatureUrl,
             sealUrl: document.approval.sealUrl,
@@ -810,6 +812,15 @@ export async function generateReportDocxBytes(
             }),
           ],
         })
+      );
+    }
+    if (spec.signoff.signatoryCertificate) {
+      sectionChildren.push(
+        new Paragraph({
+          alignment: AlignmentType.RIGHT,
+          spacing: { before: 0, after: 40 },
+          children: [new TextRun({ text: spec.signoff.signatoryCertificate, size: 16, font: "Calibri" })],
+        }),
       );
     }
   }
