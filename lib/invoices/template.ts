@@ -6,10 +6,10 @@ import {
   AlignmentType,
   BorderStyle,
   Document,
+  HeightRule,
   ImageRun,
   Packer,
   Paragraph,
-  ShadingType,
   Table,
   TableCell,
   TableLayoutType,
@@ -406,346 +406,274 @@ const CELL_BORDERS = {
   right: BORDER_LINE,
 };
 
-function makeCell(
-  text: string,
-  options: {
-    widthTwips: number;
-    bold?: boolean;
-    shaded?: boolean;
-    align?: (typeof AlignmentType)[keyof typeof AlignmentType];
-    colSpan?: number;
-  },
+type Align = (typeof AlignmentType)[keyof typeof AlignmentType];
+type Run = { text: string; bold?: boolean; size?: number; mono?: boolean };
+
+/** One boxed cell of BITA's invoice. Each entry of `lines` is a paragraph. */
+function boxCell(
+  lines: Array<Run | Run[] | Paragraph>,
+  opts: {
+    span?: number;
+    rowSpan?: number;
+    align?: Align;
+    vAlign?: typeof VerticalAlign.TOP | typeof VerticalAlign.CENTER | typeof VerticalAlign.BOTTOM;
+  } = {},
 ): TableCell {
   return new TableCell({
-    width: { size: options.widthTwips, type: WidthType.DXA },
-    columnSpan: options.colSpan,
-    verticalAlign: VerticalAlign.CENTER,
+    columnSpan: opts.span,
+    rowSpan: opts.rowSpan,
+    verticalAlign: opts.vAlign ?? VerticalAlign.TOP,
     borders: CELL_BORDERS,
-    shading: options.shaded ? { type: ShadingType.CLEAR, color: "auto", fill: "F3F4F6" } : undefined,
-    margins: { top: 80, bottom: 80, left: 110, right: 110 },
-    children: [
-      new Paragraph({
-        alignment: options.align ?? AlignmentType.LEFT,
-        children: [
-          new TextRun({
-            text,
-            bold: options.bold,
-            font: "Arial",
-            size: 18, // 9pt
+    margins: { top: 70, bottom: 70, left: 110, right: 110 },
+    children: lines.map((l) =>
+      l instanceof Paragraph
+        ? l
+        : new Paragraph({
+            alignment: opts.align ?? AlignmentType.LEFT,
+            children: (Array.isArray(l) ? l : [l]).map(
+              (r) =>
+                new TextRun({
+                  text: r.text,
+                  bold: r.bold,
+                  font: r.mono && r.bold ? "Courier New" : "Arial",
+                  size: r.size ?? 19,
+                }),
+            ),
           }),
-        ],
-      }),
-    ],
+    ),
+  });
+}
+
+function imageParagraph(dataUrl: string | undefined, size: number, align: Align): Paragraph | null {
+  const img = dataUrlToBuffer(dataUrl);
+  if (!img) return null;
+  return new Paragraph({
+    alignment: align,
+    children: [new ImageRun({ data: img.buffer, transformation: { width: size, height: size }, type: img.type })],
   });
 }
 
 /**
- * Generates a Word (.docx) BITA Tax Invoice using docx@9.13.0 from the shared InvoiceDocumentSpec.
+ * Word (.docx) copy of BITA's boxed Tax Invoice: the same layout as the downloaded PDF
+ * (components/invoice-paper.tsx) and BITA's own invoice 5387. Logo and seal are always
+ * included (downloads only); the signatory box stays empty for Adobe digital signing.
  */
 export async function generateInvoiceDocxBytes(input: InvoiceTemplateInput): Promise<Uint8Array> {
   const spec = buildInvoiceDocumentSpec(input);
+  const isProforma = input.kind === "proforma";
+  const s = spec.seller;
 
-  // Page content width = 10466 twips
-  const metaRows: TableRow[] = [
-    new TableRow({
-      children: [
-        makeCell("Invoice No.", { widthTwips: 2000, bold: true, shaded: true }),
-        makeCell(spec.invoiceNoDisplay, { widthTwips: 3233, bold: true }),
-        makeCell("Invoice Date", { widthTwips: 2000, bold: true, shaded: true }),
-        makeCell(spec.invoiceDateDisplay, { widthTwips: 3233 }),
-      ],
-    }),
-    new TableRow({
-      children: [
-        makeCell("Due Date", { widthTwips: 2000, bold: true, shaded: true }),
-        makeCell(spec.dueDateDisplay, { widthTwips: 3233 }),
-        makeCell("Job ID", { widthTwips: 2000, bold: true, shaded: true }),
-        makeCell(spec.jobNoDisplay, { widthTwips: 3233 }),
-      ],
-    }),
-    new TableRow({
-      children: [
-        makeCell("Report No.", { widthTwips: 2000, bold: true, shaded: true }),
-        makeCell(spec.reportNoDisplay, { widthTwips: 3233 }),
-        makeCell("Quotation Ref", { widthTwips: 2000, bold: true, shaded: true }),
-        makeCell(spec.quotationRefDisplay, { widthTwips: 3233 }),
-      ],
-    }),
-    new TableRow({
-      children: [
-        makeCell("Customer PO", { widthTwips: 2000, bold: true, shaded: true }),
-        makeCell(spec.poDisplay, { widthTwips: 3233 }),
-        makeCell("Place of Supply", { widthTwips: 2000, bold: true, shaded: true }),
-        makeCell(spec.placeOfSupplyDisplay, { widthTwips: 3233, bold: true }),
-      ],
-    }),
-    new TableRow({
-      children: [
-        makeCell("Bill To (Customer)", { widthTwips: 2000, bold: true, shaded: true }),
-        makeCell(`${spec.customerName}\n${spec.customerAddress}\nGSTIN: ${spec.customerGstin}`, {
-          widthTwips: 5233,
-        }),
-        makeCell("P.O. No. (Top-Right Box)", { widthTwips: 2000, bold: true, shaded: true }),
-        makeCell(spec.poBoxDisplay, { widthTwips: 3233, bold: true }),
-      ],
-    }),
-  ];
+  // Six grid columns: S.No | Description | Qty | Unit | Rate | Amount  (total 10466 twips)
+  const COLS = [800, 4366, 700, 1100, 1500, 2000];
+  const C = AlignmentType.CENTER;
+  const R = AlignmentType.RIGHT;
 
-  // Line items table: 6 columns summing to 10466 twips
-  // Sl (666), Description (4100), SAC (1200), Qty & Unit (1300), Rate (1600), Amount (1600)
-  const itemRows: TableRow[] = [
+  const logo = imageParagraph(s.logoUrl, 80, C);
+  const seal = imageParagraph(s.sealUrl, 62, R);
+  const reportNos = spec.reportNoDisplay !== "—" ? spec.reportNoDisplay : "";
+
+  const rows: TableRow[] = [];
+
+  // Header: company | logo | Invoice No. / Date
+  rows.push(
     new TableRow({
-      tableHeader: true,
       children: [
-        makeCell("Sl.", { widthTwips: 666, bold: true, shaded: true, align: AlignmentType.CENTER }),
-        makeCell("Description of Services", { widthTwips: 4100, bold: true, shaded: true }),
-        makeCell("SAC", { widthTwips: 1200, bold: true, shaded: true, align: AlignmentType.CENTER }),
-        makeCell("Qty / Unit", { widthTwips: 1300, bold: true, shaded: true, align: AlignmentType.RIGHT }),
-        makeCell("Rate", { widthTwips: 1600, bold: true, shaded: true, align: AlignmentType.RIGHT }),
-        makeCell("Amount", { widthTwips: 1600, bold: true, shaded: true, align: AlignmentType.RIGHT }),
-      ],
-    }),
-    ...spec.lines.map(
-      (line) =>
-        new TableRow({
-          children: [
-            makeCell(String(line.slNo), { widthTwips: 666, align: AlignmentType.CENTER }),
-            makeCell(line.description, { widthTwips: 4100 }),
-            makeCell(line.sac, { widthTwips: 1200, align: AlignmentType.CENTER }),
-            makeCell(`${line.qty} ${line.unit}`, { widthTwips: 1300, align: AlignmentType.RIGHT }),
-            makeCell(line.rate, { widthTwips: 1600, align: AlignmentType.RIGHT }),
-            makeCell(line.amount, { widthTwips: 1600, align: AlignmentType.RIGHT, bold: true }),
+        boxCell(
+          [
+            { text: s.name.toUpperCase(), bold: true, size: 22 },
+            ...s.address.split(/\r?\n/).map((t) => ({ text: t, size: 18 })),
+            ...(s.phone ? [{ text: `Phone : ${s.phone}`, size: 18 }] : []),
+            ...(s.email ? [{ text: `Email Id : ${s.email}`, size: 18 }] : []),
           ],
+          { span: 2, rowSpan: 2, align: C, vAlign: VerticalAlign.CENTER },
+        ),
+        boxCell(logo ? [logo] : [{ text: "BITA", bold: true, size: 32 }], {
+          span: 2,
+          rowSpan: 2,
+          align: C,
+          vAlign: VerticalAlign.CENTER,
         }),
-    ),
-    new TableRow({
-      children: [
-        makeCell("Taxable Value", { widthTwips: 8866, colSpan: 5, bold: true, align: AlignmentType.RIGHT }),
-        makeCell(spec.taxableValueDisplay, { widthTwips: 1600, bold: true, align: AlignmentType.RIGHT }),
-      ],
-    }),
-  ];
-
-  if (spec.isIntraState) {
-    itemRows.push(
-      new TableRow({
-        children: [
-          makeCell("CGST @ 9% (Intra-state Karnataka)", { widthTwips: 8866, colSpan: 5, align: AlignmentType.RIGHT }),
-          makeCell(spec.cgstDisplay, { widthTwips: 1600, align: AlignmentType.RIGHT }),
-        ],
-      }),
-      new TableRow({
-        children: [
-          makeCell("SGST @ 9% (Intra-state Karnataka)", { widthTwips: 8866, colSpan: 5, align: AlignmentType.RIGHT }),
-          makeCell(spec.sgstDisplay, { widthTwips: 1600, align: AlignmentType.RIGHT }),
-        ],
-      }),
-    );
-  } else {
-    itemRows.push(
-      new TableRow({
-        children: [
-          makeCell("IGST @ 18% (Inter-state Supply)", { widthTwips: 8866, colSpan: 5, align: AlignmentType.RIGHT }),
-          makeCell(spec.igstDisplay, { widthTwips: 1600, align: AlignmentType.RIGHT }),
-        ],
-      }),
-    );
-  }
-
-  itemRows.push(
-    new TableRow({
-      children: [
-        makeCell("Round-off", { widthTwips: 8866, colSpan: 5, align: AlignmentType.RIGHT }),
-        makeCell(spec.roundOffDisplay, { widthTwips: 1600, align: AlignmentType.RIGHT }),
+        boxCell(
+          [
+            { text: isProforma ? "Proforma No." : "Invoice No.", size: 19 },
+            { text: spec.invoiceNoDisplay, bold: true, mono: true, size: 21 },
+          ],
+          { span: 2, align: C },
+        ),
       ],
     }),
     new TableRow({
       children: [
-        makeCell("Total Invoice Amount (INR)", {
-          widthTwips: 8866,
-          colSpan: 5,
-          bold: true,
-          shaded: true,
-          align: AlignmentType.RIGHT,
-        }),
-        makeCell(spec.totalDisplay, {
-          widthTwips: 1600,
-          bold: true,
-          shaded: true,
-          align: AlignmentType.RIGHT,
-        }),
-      ],
-    }),
-    new TableRow({
-      children: [
-        makeCell(`Amount in Words: ${spec.amountInWords}`, {
-          widthTwips: 10466,
-          colSpan: 6,
-          bold: true,
-        }),
+        boxCell(
+          [
+            { text: "Date", size: 19 },
+            { text: spec.invoiceDateDotsDisplay, bold: true, mono: true, size: 20 },
+          ],
+          { span: 2, align: C },
+        ),
       ],
     }),
   );
 
-  const footerRows: TableRow[] = [];
-  if (spec.notes) {
-    footerRows.push(
-      new TableRow({
-        children: [
-          makeCell("Notes", { widthTwips: 2000, bold: true, shaded: true }),
-          makeCell(spec.notes, { widthTwips: 8466 }),
-        ],
-      }),
-    );
-  }
-  footerRows.push(
+  // Customer | P.O. No.
+  rows.push(
     new TableRow({
       children: [
-        makeCell("Bank Details", { widthTwips: 2000, bold: true, shaded: true }),
-        makeCell(spec.seller.bankDetailsPlaceholder, { widthTwips: 8466 }),
-      ],
-    }),
-    new TableRow({
-      children: [
-        makeCell("Terms & Conditions", { widthTwips: 2000, bold: true, shaded: true }),
-        makeCell(spec.seller.termsPlaceholder, { widthTwips: 8466 }),
-      ],
-    }),
-    new TableRow({
-      children: [
-        makeCell("Signatory", { widthTwips: 2000, bold: true, shaded: true }),
-        (() => {
-          const sealImg = dataUrlToBuffer(spec.seller.sealUrl); // downloads always carry the seal
-          const cellChildren = [
-            new Paragraph({
-              children: [
-                new TextRun({ text: `For ${spec.seller.name}`, bold: true, font: "Arial", size: 18 }),
-              ],
-            }),
-          ];
-          if (sealImg && ["image/png", "image/jpeg", "image/jpg"].includes(sealImg.mime)) {
-            cellChildren.push(
-              new Paragraph({
-                spacing: { before: 40, after: 40 },
-                children: [
-                  new ImageRun({
-                    data: sealImg.buffer,
-                    transformation: { width: 75, height: 75 },
-                    type: sealImg.type,
-                  }),
-                ],
-              }),
-            );
-          } else {
-            cellChildren.push(
-              new Paragraph({
-                spacing: { before: 120, after: 20 },
-                children: [],
-              }),
-            );
-          }
-          cellChildren.push(
-            new Paragraph({
-              children: [
-                new TextRun({ text: "Authorised Signatory", bold: true, font: "Arial", size: 18 }),
-              ],
-            }),
-          );
-          return new TableCell({
-            width: { size: 8466, type: WidthType.DXA },
-            borders: CELL_BORDERS,
-            margins: { top: 60, bottom: 60, left: 80, right: 80 },
-            children: cellChildren,
-          });
-        })(),
-      ],
-    }),
-  );
-
-  const logoImg = dataUrlToBuffer(spec.seller.logoUrl);
-  const headerLogoChildren =
-    logoImg && ["image/png", "image/jpeg", "image/jpg"].includes(logoImg.mime)
-      ? [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            spacing: { before: 0, after: 60 },
-            children: [
-              new ImageRun({
-                data: logoImg.buffer,
-                transformation: { width: 70, height: 70 },
-                type: logoImg.type,
-              }),
+        boxCell(
+          [
+            { text: spec.customerName, bold: true, size: 20 },
+            ...spec.customerAddress.split(/\r?\n/).map((t) => ({ text: t, size: 19 })),
+            [
+              { text: "GSTIN: ", bold: true, size: 19 },
+              { text: spec.customerGstin, bold: true, mono: true, size: 19 },
             ],
-          }),
-        ]
-      : [];
+          ],
+          { span: 4 },
+        ),
+        boxCell(
+          [
+            { text: "P.O. No.", size: 19 },
+            ...spec.poBoxDisplay
+              .split("\n")
+              .filter(Boolean)
+              .map((t) => ({ text: t, bold: true, mono: true, size: 19 })),
+          ],
+          { span: 2, align: C },
+        ),
+      ],
+    }),
+  );
+
+  // Column headings
+  rows.push(
+    new TableRow({
+      children: [
+        boxCell([{ text: "S.No.", bold: true }], { align: C }),
+        boxCell([{ text: "Description", bold: true }], { align: C }),
+        boxCell([{ text: "Unit", bold: true }], { span: 2, align: C }),
+        boxCell([{ text: "Rate in Rs.", bold: true }], { align: C }),
+        boxCell([{ text: "Amount in Rs.", bold: true }], { align: C }),
+      ],
+    }),
+  );
+
+  // Items
+  spec.lines.forEach((l, idx) => {
+    rows.push(
+      new TableRow({
+        height: { value: 900, rule: HeightRule.ATLEAST },
+        children: [
+          boxCell([{ text: l.slNoPadded }], { align: C }),
+          boxCell([
+            ...l.description.split(/\r?\n/).map((t) => ({ text: t })),
+            ...(idx === 0 && reportNos && !l.description.includes(reportNos)
+              ? [{ text: `As per Inspection Report${reportNos.includes(",") ? "s" : ""} ${reportNos}`, size: 17 }]
+              : []),
+          ]),
+          boxCell([{ text: l.qty }], { align: C, vAlign: VerticalAlign.CENTER }),
+          boxCell([{ text: l.unit }], { align: C, vAlign: VerticalAlign.CENTER }),
+          boxCell([{ text: l.rateSlashDisplay, mono: true }], { align: C, vAlign: VerticalAlign.CENTER }),
+          boxCell([{ text: l.amountSlashDisplay, bold: true, mono: true }], { align: C, vAlign: VerticalAlign.CENTER }),
+        ],
+      }),
+    );
+  });
+
+  // SGST / CGST / IGST
+  const hasRoundOff = input.roundOff !== 0;
+  rows.push(
+    new TableRow({
+      children: [
+        boxCell([{ text: `${String(spec.lines.length + 1).padStart(2, "0")}.` }], { align: C }),
+        boxCell(
+          [{ text: "SGST" }, { text: "CGST" }, { text: "IGST" }, ...(hasRoundOff ? [{ text: "Round-off" }] : [])],
+          { align: R },
+        ),
+        boxCell([{ text: "" }]),
+        boxCell([{ text: "" }]),
+        boxCell([{ text: "9%" }, { text: "9%" }, { text: "18%" }, ...(hasRoundOff ? [{ text: "—" }] : [])], { align: C }),
+        boxCell(
+          [
+            { text: spec.sgstSlashDisplay, mono: true },
+            { text: spec.cgstSlashDisplay, mono: true },
+            { text: spec.igstSlashDisplay, mono: true },
+            ...(hasRoundOff ? [{ text: spec.roundOffDisplay, mono: true }] : []),
+          ],
+          { align: C },
+        ),
+      ],
+    }),
+  );
+
+  // A/C Details (+ seal) | Total
+  rows.push(
+    new TableRow({
+      children: [
+        boxCell([{ text: "A/C", size: 18 }, { text: "Details", size: 18 }]),
+        boxCell(
+          [
+            ...s.bankDetailsPlaceholder
+              .split(/\r?\n/)
+              .filter(Boolean)
+              .map((t) => ({ text: t, size: 18 })),
+            ...(seal ? [seal] : []),
+          ],
+          { span: 3 },
+        ),
+        boxCell([{ text: "Total", bold: true, size: 21 }], { align: C, vAlign: VerticalAlign.BOTTOM }),
+        boxCell([{ text: spec.totalSlashDisplay, bold: true, mono: true, size: 23 }], {
+          align: C,
+          vAlign: VerticalAlign.BOTTOM,
+        }),
+      ],
+    }),
+  );
+
+  // PAN / GSTIN / SAC + Amount in words | signatory (left empty for digital signing)
+  rows.push(
+    new TableRow({
+      height: { value: 800, rule: HeightRule.ATLEAST },
+      children: [
+        boxCell(
+          [
+            ...(s.pan ? [{ text: `PAN : ${s.pan}`, size: 18 }] : []),
+            { text: `GSTIN : ${s.gstin}`, size: 18 },
+            { text: `SAC No. : ${spec.defaultSac}`, size: 18 },
+          ],
+          { span: 3 },
+        ),
+        boxCell([{ text: `For ${s.name.toUpperCase()}`, bold: true, size: 19 }], { span: 3, rowSpan: 2, align: C }),
+      ],
+    }),
+    new TableRow({
+      height: { value: 800, rule: HeightRule.ATLEAST },
+      children: [
+        boxCell(
+          [
+            { text: `Amount in Words : ${spec.amountInWords}`, bold: true, size: 19 },
+            ...(spec.notes ? [{ text: `Note: ${spec.notes}`, size: 17 }] : []),
+          ],
+          { span: 3 },
+        ),
+      ],
+    }),
+  );
 
   const doc = new Document({
     sections: [
       {
-        properties: {
-          page: {
-            margin: { top: 720, bottom: 720, left: 720, right: 720 },
-          },
-        },
+        properties: { page: { margin: { top: 720, bottom: 720, left: 720, right: 720 } } },
         children: [
-          ...headerLogoChildren,
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [
-              new TextRun({ text: spec.seller.name, bold: true, font: "Arial", size: 28 }),
-            ],
-          }),
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [
-              new TextRun({ text: spec.seller.subtitle, font: "Arial", size: 18 }),
-            ],
-          }),
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [
-              new TextRun({ text: spec.seller.address, font: "Arial", size: 16 }),
-            ],
-          }),
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            spacing: { after: 140 },
-            children: [
-              new TextRun({
-                text: `GSTIN: ${spec.seller.gstin}  |  State: ${spec.seller.stateCode} - ${spec.seller.stateName}`,
-                bold: true,
-                font: "Arial",
-                size: 18,
-              }),
-            ],
-          }),
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            spacing: { after: 160 },
-            children: [
-              new TextRun({ text: spec.title, bold: true, font: "Arial", size: 24 }),
-            ],
-          }),
           new Table({
             width: { size: 10466, type: WidthType.DXA },
-            columnWidths: [2000, 3233, 2000, 3233],
+            columnWidths: COLS,
             layout: TableLayoutType.FIXED,
-            rows: metaRows,
+            rows,
           }),
-          new Paragraph({ text: "", spacing: { after: 140 } }),
-          new Table({
-            width: { size: 10466, type: WidthType.DXA },
-            columnWidths: [666, 4100, 1200, 1300, 1600, 1600],
-            layout: TableLayoutType.FIXED,
-            rows: itemRows,
-          }),
-          new Paragraph({ text: "", spacing: { after: 140 } }),
-          new Table({
-            width: { size: 10466, type: WidthType.DXA },
-            columnWidths: [2000, 8466],
-            layout: TableLayoutType.FIXED,
-            rows: footerRows,
+          new Paragraph({
+            alignment: C,
+            spacing: { before: 80 },
+            children: [new TextRun({ text: s.termsPlaceholder, font: "Arial", size: 17 })],
           }),
         ],
       },
