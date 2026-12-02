@@ -374,6 +374,25 @@ export async function createDraftInvoiceFromReports(
   const group = validateReportsShareCustomerGstin(orderedCandidates);
   const primary = orderedCandidates[0];
 
+  // One GST invoice per job (AGENTS.md rule 5). Say which invoice exists instead of a raw database error.
+  if ((input.kind ?? "tax_invoice") === "tax_invoice") {
+    const { data: jobTax } = await supabase
+      .from("invoices")
+      .select("invoice_no, status")
+      .eq("job_id", primary.job_id)
+      .eq("kind", "tax_invoice")
+      .neq("status", "cancelled")
+      .limit(1)
+      .maybeSingle();
+    if (jobTax) {
+      const ref = jobTax.invoice_no ?? "a draft invoice";
+      throw new Error(
+        `Job ${primary.job_no} already has GST invoice ${ref} (${jobTax.status}). Only one GST invoice is allowed per job. ` +
+          `If ${ref} already covers this work, nothing more is needed; otherwise cancel ${ref} and create the invoice again from this report.`,
+      );
+    }
+  }
+
   // Build initial lines from the price list across all selected reports
   const allLines: BuiltInvoiceLine[] = [];
   let pos = 1;
