@@ -615,7 +615,7 @@ export async function generateInvoiceDocxBytes(input: InvoiceTemplateInput): Pro
       children: [
         makeCell("Signatory", { widthTwips: 2000, bold: true, shaded: true }),
         (() => {
-          const sealImg = !spec.isDraft ? dataUrlToBuffer(spec.seller.sealUrl) : null;
+          const sealImg = dataUrlToBuffer(spec.seller.sealUrl); // downloads always carry the seal
           const cellChildren = [
             new Paragraph({
               children: [

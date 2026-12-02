@@ -14,6 +14,7 @@ import {
   Textarea,
 } from "@/components/ui";
 import {
+  DEFAULT_REPORT_DROPDOWN_OPTIONS,
   fieldsForMethod,
   REPEATING_GROUPS,
   type FieldDefinition,
@@ -479,18 +480,17 @@ export function ReportEditor({
                     </Field>
                   </div>
                 </div>
-                <Field label="Observations / remarks *">
-                  <Textarea
-                    name={`items.${idx}.observations`}
-                    defaultValue={
-                      row.observations === null || row.observations === undefined
-                        ? ""
-                        : String(row.observations)
-                    }
-                    placeholder="e.g. Forging scanned with normal probe all round and no significant indications observed."
-                    disabled={isApproved}
-                  />
-                </Field>
+                <ObservationsField
+                  name={`items.${idx}.observations`}
+                  initial={
+                    row.observations === null ||
+                    row.observations === undefined ||
+                    String(row.observations).trim() === ""
+                      ? STANDARD_REMARKS[0] ?? ""
+                      : String(row.observations)
+                  }
+                  disabled={isApproved}
+                />
               </div>
             ))}
           </div>
@@ -503,5 +503,47 @@ export function ReportEditor({
         </form>
       )}
     </Card>
+  );
+}
+
+const STANDARD_REMARKS = DEFAULT_REPORT_DROPDOWN_OPTIONS.observation_sentences ?? [];
+
+// Empty remarks start with BITA's standard sentence; the picker swaps in another standard one.
+function ObservationsField({
+  name,
+  initial,
+  disabled,
+}: {
+  name: string;
+  initial: string;
+  disabled: boolean;
+}) {
+  const [text, setText] = useState(initial);
+  return (
+    <Field label="Observations / remarks *" hint="Filled with the standard remark. Pick another or edit the text.">
+      <div className="space-y-2">
+        {!disabled && STANDARD_REMARKS.length > 0 && (
+          <Select
+            value=""
+            onChange={(e) => {
+              if (e.target.value) setText(e.target.value);
+            }}
+          >
+            <option value="">Use a standard remark…</option>
+            {STANDARD_REMARKS.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </Select>
+        )}
+        <Textarea
+          name={name}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          disabled={disabled}
+        />
+      </div>
+    </Field>
   );
 }

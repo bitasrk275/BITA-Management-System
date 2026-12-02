@@ -9,12 +9,15 @@ export function InvoicePaper({
   isProforma,
   reportNos,
   reportCount,
+  forDownload = false,
 }: {
   spec: InvoiceSpec;
   roundOff: number;
   isProforma: boolean;
   reportNos: string | null;
   reportCount: number;
+  /** Logo and seal are added only to the downloaded/printed copy, not the on-screen view. */
+  forDownload?: boolean;
 }) {
   return (
     <>
@@ -29,7 +32,7 @@ export function InvoicePaper({
             {spec.seller.address}
           </div>
           {spec.seller.phone && (
-            <div className="text-[12.5px]">{spec.seller.phone}</div>
+            <div className="text-[12.5px]">Phone : {spec.seller.phone}</div>
           )}
           {spec.seller.email && (
             <div className="text-[12.5px]">Email Id : {spec.seller.email}</div>
@@ -38,7 +41,7 @@ export function InvoicePaper({
 
         {/* Middle B [ITA] Emblem or Uploaded Logo Box */}
         <div className="flex items-center justify-center border-r border-neutral-800 p-2">
-          {spec.seller.logoUrl ? (
+          {!forDownload ? null : spec.seller.logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={spec.seller.logoUrl}
@@ -180,8 +183,8 @@ export function InvoicePaper({
                 <div className="whitespace-pre-line text-[12.5px] leading-snug">
                   {spec.seller.bankDetailsPlaceholder}
                 </div>
-                {/* Company seal, as on BITA's own invoices (only on issued invoices). */}
-                {!spec.isDraft && spec.seller.sealUrl ? (
+                {/* Company seal, as on BITA's own invoices (downloaded copy only). */}
+                {forDownload && spec.seller.sealUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={spec.seller.sealUrl}

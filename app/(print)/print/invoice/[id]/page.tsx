@@ -27,6 +27,7 @@ export default async function PrintInvoicePage({ params }: { params: Promise<{ i
         isProforma={loaded.input.kind === "proforma"}
         reportNos={loaded.input.reportNo ?? null}
         reportCount={loaded.input.reportNo ? loaded.input.reportNo.split(", ").length : 0}
+        forDownload
       />
     </main>
   );

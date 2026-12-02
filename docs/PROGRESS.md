@@ -82,6 +82,19 @@ Next: <the next concrete step>
 Blockers / questions: <or "none">
 ```
 
+### 2026-12-02 – Naveen – Claude Code (Orion)
+Task: BITA feedback 2 Dec (Anand) – reports, leave form, invoice format
+Done:
+- Report Print button now opens the report-only page (`/print/report/[id]?print=1`) and prints it, so the app menus and edit forms no longer print and the report fits one A4 page (checked UT/MT/DPT, draft and approved).
+- "Approve & generate signed PDF" now says next to the button which fields are missing (e.g. "Item 1: Quantity") instead of only greying out.
+- Observations/remarks start with BITA's standard sentence, with a picker for the other standard sentences.
+- Technician app leave form: tap-to-pick calendar, dates shown DD-MM-YYYY (plain JS, ships by OTA update).
+- Invoice: logo and seal print only on the downloaded copy (draft or issued), not on screen; signature box stays empty for Adobe digital signing; bank details one per line, phone shown as "Phone : …" as on invoice 5387.
+- Data (bita-dev, through the app's own tables/storage, no schema change): company profile filled from invoice 5387 (address, phone, email, PAN, GSTIN, bank); cleaned seal uploaded; signatures for Anand Teertha and S. Radhakrishnan uploaded; Anand's certificates corrected (real ASNT numbers BITSA/*/067x/16 and a separate EN ISO 9712 UT record 3197-CERT-NDT-0136-24); WEG GSTIN set.
+Files changed: `app/(office)/review/[reportId]/page.tsx`, `app/(office)/review/[reportId]/report-editor.tsx`, `app/(print)/print/report/[reportId]/*`, `components/invoice-paper.tsx`, `app/(print)/print/invoice/[id]/page.tsx`, `app/(office)/invoices/[id]/load-template-input.ts`, `lib/invoices/template.ts`, `apps/technician/src/components/DateField.tsx`, `apps/technician/src/screens/LeaveScreen.tsx`
+Next: merge, then publish the technician OTA update for the leave calendar.
+Blockers / questions: customer GSTINs are not in any Excel BITA sent (customer master has contacts only) – need the list from BITA. Other technicians' certificate numbers are still placeholders (RRR-/SR-/VSK-…) – fill from their PDFs.
+
 ### 2026-12-01 – Naveen – Apollo
 Task: Fix unassigning technician FK error + full app-wide button, endpoint, and mobile QA audit (PR 56)
 Done:
