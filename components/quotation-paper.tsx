@@ -12,7 +12,9 @@ export type QuotationPaperData = {
   customer: { name: string; address: string | null; gstin: string | null };
   attention: string | null;
   subject: string | null;
-  items: { id: string; description: string; notes: string | null; rate: number | null; basis: string | null; minimum_charge: number | null }[];
+  /** "Ref: ..." line under the subject. */
+  reference?: string | null;
+  items: { id: string; description: string; notes: string | null; rate: number | null; basis: string | null; minimum_charge: number | null; section?: string | null }[];
   terms: string;
   /** Present only once management has approved the quotation. */
   signoff: { name: string; signatureUrl?: string; sealUrl?: string } | null;
@@ -47,6 +49,51 @@ function Letterhead({ data }: { data: QuotationPaperData }): ReactNode {
         {data.company.email && <>&nbsp;&nbsp;&nbsp; E-mail: {data.company.email}</>}
       </div>
     </header>
+  );
+}
+
+type Item = QuotationPaperData["items"][number];
+
+const isCommon = (section: string) => /common/i.test(section);
+
+/** Keeps BITA's order: sections in the order they first appear, "Common Charges" last. */
+export function groupBySection(items: Item[]): { section: string | null; items: Item[] }[] {
+  const groups: { section: string | null; items: Item[] }[] = [];
+  for (const it of items) {
+    const section = it.section?.trim() || null;
+    const g = groups.find((x) => x.section === section);
+    if (g) g.items.push(it);
+    else groups.push({ section, items: [it] });
+  }
+  return [...groups.filter((g) => !(g.section && isCommon(g.section))), ...groups.filter((g) => g.section && isCommon(g.section))];
+}
+
+const exact = { printColorAdjust: "exact", WebkitPrintColorAdjust: "exact" } as const;
+
+function ChargesTable({ heading, common, items }: { heading: string | null; common: boolean; items: Item[] }) {
+  return (
+    <div className="mt-4 break-inside-avoid">
+      {heading && <div className="font-bold">{heading}</div>}
+      <table className="mt-1 w-full border-collapse text-[14px]" style={{ border: "1px solid #b4c0d8" }}>
+        <thead>
+          <tr style={{ background: NAVY, color: "#fff", ...exact }}>
+            <th className="px-2 py-1 text-left font-bold">{common ? "Description" : "Item"}</th>
+            <th className="w-[45%] px-2 py-1 text-left font-bold">{common ? "Charges" : "Service Charge"}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((it, i) => (
+            <tr key={it.id} style={{ background: i % 2 ? "#e9edf5" : "#fff", borderTop: "1px solid #b4c0d8", ...exact }}>
+              <td className="px-2 py-2 align-middle" style={{ borderRight: "1px solid #b4c0d8" }}>
+                {it.description}
+                {it.notes && <div className="text-[12px]">{it.notes}</div>}
+              </td>
+              <td className="px-2 py-2 align-middle text-[12.5px]">{chargeText(it)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -89,41 +136,26 @@ export function QuotationPaper({ data }: { data: QuotationPaperData }) {
               ),
             )}
         {data.subject && <div>Sub: Quotation for {data.subject}</div>}
+        {data.reference && <div>Ref: {data.reference}</div>}
       </div>
 
-      <p className="mt-5 italic">Schedule of Charges</p>
-      <table className="mt-2 w-full border-collapse text-[14px]" style={{ border: "1px solid #b4c0d8" }}>
-        <thead>
-          <tr style={{ background: NAVY, color: "#fff", printColorAdjust: "exact", WebkitPrintColorAdjust: "exact" }}>
-            <th className="px-2 py-1 text-left font-bold">Item</th>
-            <th className="w-[45%] px-2 py-1 text-left font-bold">Service Charge</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.items.length === 0 && (
-            <tr>
-              <td colSpan={2} className="px-2 py-3 text-center text-neutral-500">No priced items entered yet.</td>
-            </tr>
-          )}
-          {data.items.map((it, i) => (
-            <tr
-              key={it.id}
-              style={{
-                background: i % 2 ? "#e9edf5" : "#fff",
-                borderTop: "1px solid #b4c0d8",
-                printColorAdjust: "exact",
-                WebkitPrintColorAdjust: "exact",
-              }}
-            >
-              <td className="px-2 py-2 align-middle" style={{ borderRight: "1px solid #b4c0d8" }}>
-                {it.description}
-                {it.notes && <div className="text-[12px]">{it.notes}</div>}
-              </td>
-              <td className="px-2 py-2 align-middle text-[12.5px]">{chargeText(it)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <p className="mt-5 italic">{data.subject ? `${data.subject} – Schedule of Charges` : "Schedule of Charges"}</p>
+      {data.items.length === 0 && <p className="mt-2 text-neutral-500">No priced items entered yet.</p>}
+      {groupBySection(data.items).map((group, gi, groups) => (
+        <ChargesTable
+          key={gi}
+          // Lettered like BITA's quotation (A., B., ...); "Common Charges" keeps its plain heading.
+          heading={
+            group.section === null
+              ? null
+              : isCommon(group.section)
+                ? group.section
+                : `${String.fromCharCode(65 + groups.slice(0, gi).filter((g) => g.section !== null && !isCommon(g.section)).length)}.  ${group.section}`
+          }
+          common={group.section !== null && isCommon(group.section)}
+          items={group.items}
+        />
+      ))}
 
       <div className="mt-6">
         <div className="font-bold">Terms &amp; Conditions</div>

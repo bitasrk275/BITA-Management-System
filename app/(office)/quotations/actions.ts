@@ -384,6 +384,7 @@ export async function reviseQuotation(id: string) {
       quote_date: new Date().toISOString().slice(0, 10),
       attention: original.attention,
       subject: original.subject,
+      reference: original.reference,
       terms: original.terms ?? DEFAULT_QUOTATION_TERMS,
       status: "draft",
     })
@@ -406,6 +407,7 @@ export async function reviseQuotation(id: string) {
         rate: item.rate,
         minimum_charge: item.minimum_charge,
         notes: item.notes,
+        section: item.section,
       })),
     );
   }
@@ -436,6 +438,7 @@ export async function addQuotationItem(quotationId: string, fd: FormData) {
     rate: num(fd, "rate"),
     minimum_charge: num(fd, "minimum_charge"),
     notes: text(fd, "notes"),
+    section: text(fd, "section"),
   });
   if (error) {
     redirect(
@@ -472,6 +475,7 @@ export async function updateQuotationItem(
       rate: num(fd, "rate"),
       minimum_charge: num(fd, "minimum_charge"),
       notes: text(fd, "notes"),
+      section: text(fd, "section"),
     },
   );
   if (error) {

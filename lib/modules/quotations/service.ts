@@ -66,6 +66,7 @@ export async function createQuotationRecord(
       quote_date: input.quote_date,
       attention: input.attention,
       subject: input.subject,
+      reference: input.reference ?? null,
       terms: input.terms,
     })
     .select("*")
@@ -85,6 +86,7 @@ export async function createQuotationRecord(
         rate: item.rate,
         minimum_charge: item.minimum_charge,
         notes: item.notes,
+        section: item.section ?? null,
       })),
     );
   }
@@ -148,6 +150,7 @@ export async function updateQuotationRecord(
     ...(input.quote_date !== undefined ? { quote_date: input.quote_date } : {}),
     ...(input.attention !== undefined ? { attention: input.attention } : {}),
     ...(input.subject !== undefined ? { subject: input.subject } : {}),
+    ...(input.reference !== undefined ? { reference: input.reference } : {}),
     ...(input.terms !== undefined ? { terms: input.terms } : {}),
     ...(input.status !== undefined ? { status: input.status } : {}),
     ...approvalPatch,
@@ -177,6 +180,7 @@ export async function addQuotationItemRecord(
     rate: item.rate,
     minimum_charge: item.minimum_charge,
     notes: item.notes,
+    section: item.section ?? null,
   });
   return { error: error?.message ?? null };
 }
@@ -196,6 +200,7 @@ export async function updateQuotationItemRecord(
       rate: item.rate,
       minimum_charge: item.minimum_charge,
       notes: item.notes,
+      section: item.section ?? null,
     })
     .eq("id", itemId)
     .eq("quotation_id", quotationId);

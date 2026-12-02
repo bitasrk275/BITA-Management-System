@@ -1651,6 +1651,7 @@ export type Database = {
           position: number
           quotation_id: string
           rate: number | null
+          section: string | null
         }
         Insert: {
           basis?: string | null
@@ -1661,6 +1662,7 @@ export type Database = {
           position?: number
           quotation_id: string
           rate?: number | null
+          section?: string | null
         }
         Update: {
           basis?: string | null
@@ -1671,6 +1673,7 @@ export type Database = {
           position?: number
           quotation_id?: string
           rate?: number | null
+          section?: string | null
         }
         Relationships: [
           {
@@ -1696,6 +1699,7 @@ export type Database = {
           pdf_path: string | null
           quote_date: string
           ref_no: string | null
+          reference: string | null
           status: Database["public"]["Enums"]["quotation_status"]
           subject: string | null
           superseded_by: string | null
@@ -1714,6 +1718,7 @@ export type Database = {
           pdf_path?: string | null
           quote_date?: string
           ref_no?: string | null
+          reference?: string | null
           status?: Database["public"]["Enums"]["quotation_status"]
           subject?: string | null
           superseded_by?: string | null
@@ -1732,6 +1737,7 @@ export type Database = {
           pdf_path?: string | null
           quote_date?: string
           ref_no?: string | null
+          reference?: string | null
           status?: Database["public"]["Enums"]["quotation_status"]
           subject?: string | null
           superseded_by?: string | null

@@ -19,6 +19,7 @@ export interface QuotationItemFieldsProps {
     rate: number | null;
     minimum_charge: number | null;
     notes: string | null;
+    section?: string | null;
   };
   defaultPosition?: number;
   priceItems?: PriceItemOption[];
@@ -55,6 +56,7 @@ export function QuotationItemFields({
       : "",
   );
   const [notes, setNotes] = useState<string>(item?.notes ?? "");
+  const [section, setSection] = useState<string>(item?.section ?? "");
 
   const [showAddPriceItem, setShowAddPriceItem] = useState(false);
   const [newItemName, setNewItemName] = useState("");
@@ -274,6 +276,22 @@ export function QuotationItemFields({
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
         />
+      </Field>
+      <Field
+        label="Section heading (optional)"
+        hint="Items with the same heading print together, e.g. Forged Shafts, Copper Short Circuiting Rings, Common Charges"
+      >
+        <Input
+          name="section"
+          list="quotation-section-options"
+          value={section}
+          onChange={(e) => setSection(e.target.value)}
+        />
+        <datalist id="quotation-section-options">
+          <option value="Forged Shafts" />
+          <option value="Copper Short Circuiting Rings (SCR)" />
+          <option value="Common Charges" />
+        </datalist>
       </Field>
     </div>
   );

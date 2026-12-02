@@ -8,6 +8,8 @@ export interface QuotationItemInput {
   rate: number | null;
   minimum_charge: number | null;
   notes: string | null;
+  /** Heading the item prints under, e.g. "Forged Shafts". */
+  section?: string | null;
 }
 
 export interface QuotationInput {
@@ -17,6 +19,8 @@ export interface QuotationInput {
   quote_date: string;
   attention: string | null;
   subject: string | null;
+  /** "Ref: ..." line, e.g. Our earlier Letter 025-2026 dtd. 03.07.2026 */
+  reference?: string | null;
   terms: string;
   status?: Enums<"quotation_status">;
   items?: QuotationItemInput[];
@@ -65,6 +69,7 @@ export function parseQuotationInput(
     const rates = raw.getAll("item_rate");
     const minCharges = raw.getAll("item_minimum_charge");
     const itemNotes = raw.getAll("item_notes");
+    const sections = raw.getAll("item_section");
 
     for (let i = 0; i < descriptions.length; i += 1) {
       const descEntry = descriptions[i];
@@ -85,6 +90,7 @@ export function parseQuotationInput(
           typeof noteEntry === "string" && noteEntry.trim()
             ? noteEntry.trim()
             : null,
+        section: typeof sections[i] === "string" && String(sections[i]).trim() ? String(sections[i]).trim() : null,
       });
     }
   } else if (Array.isArray(raw.items)) {
@@ -112,6 +118,10 @@ export function parseQuotationInput(
           typeof itemObj.notes === "string" && itemObj.notes.trim()
             ? itemObj.notes.trim()
             : null,
+        section:
+          typeof itemObj.section === "string" && itemObj.section.trim()
+            ? itemObj.section.trim()
+            : null,
       });
     }
   }
@@ -125,6 +135,7 @@ export function parseQuotationInput(
       quote_date: quoteDate,
       attention: readStr(raw, "attention"),
       subject: readStr(raw, "subject"),
+      reference: readStr(raw, "reference"),
       terms: readStr(raw, "terms") ?? DEFAULT_QUOTATION_TERMS,
       ...(status ? { status } : {}),
       items,

@@ -54,6 +54,7 @@ export async function loadQuotationPaper(
       },
       attention: quotation.attention,
       subject: quotation.subject,
+      reference: quotation.reference,
       items: itemsRes.data ?? [],
       terms: quotation.terms || DEFAULT_QUOTATION_TERMS,
       signoff: isApproved
