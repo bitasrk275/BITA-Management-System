@@ -390,7 +390,7 @@ export function ReportEditor({
                   )}
                 </div>
                 <div className="grid gap-3 sm:grid-cols-[1fr_7rem_7rem]">
-                  <Field label="Component description *">
+                  <Field label="Component description *" hint="Pick one or type your own">
                     <Input
                       name={`items.${idx}.description`}
                       list={`item_desc_list_${idx}`}
@@ -399,7 +399,7 @@ export function ReportEditor({
                           ? ""
                           : String(row.description)
                       }
-                      placeholder="e.g. Proof Machined Shaft Forging"
+                      placeholder="Pick from the list or type your own"
                       disabled={isApproved}
                     />
                     <datalist id={`item_desc_list_${idx}`}>
